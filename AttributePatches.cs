@@ -2,23 +2,24 @@ using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI;
 using SPTushonka.Reflection.Patching;
-using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
 
-internal class StaticIconsPatch : ModulePatch
+internal class CompactCharacteristicPanelPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
-        typeof(StaticIcons).GetMethod(nameof(StaticIcons.GetAttributeIcon), BindingFlags.Public | BindingFlags.Instance);
+        typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPrefix]
-    private static bool PatchPrefix(Il2CppSystem.Enum id, ref Sprite __result)
+    private static void PatchPrefix(ItemAttribute itemAttribute)
     {
-        if (!AmmoAttributeIds.TryUnbox(id, out var attributeId) || !IconCache.TryGet(attributeId, out var sprite))
-            return true;
+        if (!AmmoAttributeIds.TryUnbox(itemAttribute?.Id, out var id) || !IconCache.TryGet(id, out var sprite))
+            return;
 
-        __result = sprite;
-        return false;
+        // Hook the caller because the IL2CPP detour reboxes GetAttributeIcon's Enum argument.
+        var sprites = EFTHardSettings.Instance.StaticIcons.ItemAttributeSprites;
+        if (!sprites.ContainsKey(id))
+            sprites.Add(id, sprite);
     }
 }
 

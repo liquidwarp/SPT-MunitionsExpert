@@ -10,7 +10,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Settings.Init(Config);
-        new StaticIconsPatch().Enable();
+        new CompactCharacteristicPanelPatch().Enable();
         new AmmoTemplatePatch().Enable();
         new ThrowWeapPatch().Enable();
         new ItemViewPatch().Enable();
