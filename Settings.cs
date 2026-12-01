@@ -71,7 +71,7 @@ internal static class Settings
     }
 
     public static Color GetArmorClassColor(int armorClass) =>
-        ArmorClassColors[Mathf.Clamp(armorClass, 0, ArmorClassColors.Length - 1)].Value;
+        ArmorClassColors[AmmoStats.ColorIndex(armorClass, ArmorClassColors.Length)].Value;
 
     private static ConfigEntry<Color> BindColor(ConfigFile config, string key, Color defaultValue, string penetrates) =>
         Bind(config, ColorsSection, key, defaultValue, $"Background color of ammo with penetration {penetrates}.");

@@ -1,0 +1,56 @@
+using System.Reflection.PortableExecutable;
+using NUnit.Framework;
+
+namespace Liquidwarp.MunitionsExpert.Tests;
+
+// Read the installed EFT 1.3.5.1.48982 x64 instructions as data. Verify their
+// operation before using the operand so a changed layout cannot give a false pass.
+[SetCulture("en-US")]
+public sealed class GameCalculationTests
+{
+    private PEReader _game;
+
+    [OneTimeSetUp]
+    public void OpenGameAssembly() =>
+        _game = new PEReader(File.OpenRead(Path.Combine((string)AppContext.GetData("SPTPath"), "GameAssembly.dll")));
+
+    [OneTimeTearDown]
+    public void CloseGameAssembly() => _game?.Dispose();
+
+    [Test]
+    public void FragmentReadoutUsesTheCapAppliedBeforeSpawningFragments()
+    {
+        const string review = "Review the count clamp in ExplosionSharedMethods.Explosion in the selected GameAssembly.dll.";
+        var code = _game.GetSectionData(0x8575E5).GetReader(0, 12);
+        // mov edi,eax (requested count); mov eax,cap; cmp edi,eax; cmovg edi,eax
+        Assert.That(Convert.ToHexString(code.ReadBytes(3)), Is.EqualTo("8BF8B8"), review);
+        int cap = code.ReadInt32();
+        Assert.That(Convert.ToHexString(code.ReadBytes(5)), Is.EqualTo("3BF80F4FF8"), review);
+        Assert.That(cap, Is.Positive, review);
+
+        foreach (int requested in new[] { cap - 1, cap, checked(cap + 1) })
+        {
+            int fired = Math.Min(requested, cap);
+            string expected = requested == fired ? fired.ToString() : $"{fired} ({requested})";
+            Assert.That(AmmoStats.FragmentCount(requested), Is.EqualTo(expected), $"Template count {requested}");
+        }
+    }
+
+    [Test]
+    public void ArmorDamagePercentRepresentsThePortionUsedByTheGame()
+    {
+        const string review = "Review AmmoTemplate.get_ArmorDamagePortion in the selected GameAssembly.dll.";
+        const int getter = 0x1096160;
+        var code = _game.GetSectionData(getter).GetReader(0, 20);
+        // Read ArmorDamage, convert the integer to float, then divide by the RIP-relative constant.
+        Assert.That(Convert.ToHexString(code.ReadBytes(15)), Is.EqualTo("660F6E81C80100000F5BC0F30F5E05"), review);
+        int divisorRva = checked(getter + 19 + code.ReadInt32());
+        Assert.That(code.ReadByte(), Is.EqualTo(0xC3), review);
+        float divisor = _game.GetSectionData(divisorRva).GetReader().ReadSingle();
+        foreach (int templateValue in new[] { 0, 1, 37, 100, 125 })
+        {
+            float portion = templateValue / divisor;
+            Assert.That(AmmoStats.ArmorDamage(templateValue), Is.EqualTo($"{portion * 100f:0.######}%"));
+        }
+    }
+}

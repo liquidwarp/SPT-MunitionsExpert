@@ -104,7 +104,7 @@ internal static class AmmoTemplateExtensions
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.ArmorDamage, AmmoAttributeIds.ArmorDamage,
             nameof(AmmoAttributeIds.ArmorDamage),
             () => instance.ArmorDamage,
-            () => $"{instance.ArmorDamage}%",
+            () => AmmoStats.ArmorDamage(instance.ArmorDamage),
             displayName: () => "Armor damage",
             tooltip: () => Tooltips.ArmorDamage));
 
@@ -112,7 +112,7 @@ internal static class AmmoTemplateExtensions
             instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.DurabilityBurn, EItemAttributeId.DurabilityBurn,
                 EItemAttributeId.DurabilityBurn.GetName(),
                 () => instance.DurabilityBurnModificator - 1f,
-                () => $"{(instance.DurabilityBurnModificator - 1f) * 100f:F1}%",
+                () => AmmoStats.Modifier(instance.DurabilityBurnModificator),
                 labelVariations: EItemAttributeLabelVariations.Colored,
                 lessIsGood: true));
 
@@ -120,58 +120,42 @@ internal static class AmmoTemplateExtensions
             instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.HeatFactor, EItemAttributeId.HeatFactor,
                 EItemAttributeId.HeatFactor.GetName(),
                 () => instance.HeatFactor - 1f,
-                () => $"{(instance.HeatFactor - 1f) * 100f:F1}%",
+                () => AmmoStats.Modifier(instance.HeatFactor),
                 labelVariations: EItemAttributeLabelVariations.Colored,
                 lessIsGood: true));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.FragmentationChance, AmmoAttributeIds.FragmentationChance,
             nameof(AmmoAttributeIds.FragmentationChance),
             () => instance.FragmentationChance,
-            () => Percent(instance.FragmentationChance),
+            () => AmmoStats.Chance(instance.FragmentationChance),
             displayName: () => "Fragmentation chance",
             tooltip: () => Tooltips.FragmentationChance));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.RicochetChance, AmmoAttributeIds.RicochetChance,
             nameof(AmmoAttributeIds.RicochetChance),
             () => instance.RicochetChance,
-            () => Percent(instance.RicochetChance),
+            () => AmmoStats.Chance(instance.RicochetChance),
             displayName: () => "Ricochet chance",
             tooltip: () => Tooltips.RicochetChance));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.MisfireChance, EItemAttributeId.MalfMisfireChance,
             EItemAttributeId.MalfMisfireChance.GetName(),
             () => instance.MalfMisfireChance,
-            () => MalfChance(instance.MalfMisfireChance, AmmoTemplate.MaxMalfMisfireChance, 3f, 4f, 5f, 6f)));
+            () => AmmoTemplate.MalfChancesKeys[AmmoStats.MisfireTier(instance.MalfMisfireChance, AmmoTemplate.MaxMalfMisfireChance)].Localized()));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.FeedFailureChance, EItemAttributeId.MalfFeedChance,
             EItemAttributeId.MalfFeedChance.GetName(),
             () => instance.MalfFeedChance,
-            () => MalfChance(instance.MalfFeedChance, AmmoTemplate.MaxMalfFeedChance, 1f, 3f, 5f, 6f)));
+            () => AmmoTemplate.MalfChancesKeys[AmmoStats.FeedFailureTier(instance.MalfFeedChance, AmmoTemplate.MaxMalfFeedChance)].Localized()));
 
-        if (instance.HasGrenaderComponent && instance.MaxExplosionDistance > 0f)
+        if (AmmoStats.HasBlast(instance.HasGrenaderComponent, instance.MaxExplosionDistance))
             instance.AddExplosiveAttributes();
     }
 
     public static int GetPenetrationArmorClass(this AmmoTemplate instance)
     {
         var armorClasses = Singleton<GlobalConfiguration>.Instance.Armor.ArmorClass;
-        for (int i = armorClasses.Length - 1; i >= 0; i--)
-            if (armorClasses[i].Resistance <= instance.PenetrationPower)
-                return i;
-        return 0;
-    }
-
-    private static string Percent(float chance) => $"{Mathf.Clamp01(chance) * 100f:F1}%";
-
-    private static string MalfChance(float chance, float max, float bound1, float bound2, float bound3, float bound4)
-    {
-        int index = chance <= 0f ? 0
-            : chance < bound1 * max / 7f ? 1
-            : chance < bound2 * max / 7f ? 2
-            : chance < bound3 * max / 7f ? 3
-            : chance < bound4 * max / 7f ? 4
-            : 5;
-        return AmmoTemplate.MalfChancesKeys[index].Localized();
+        return AmmoStats.PenetratedClass(instance.PenetrationPower, armorClasses, static c => c.Resistance);
     }
 
     private static void AddExplosiveAttributes(this AmmoTemplate instance)
@@ -191,17 +175,17 @@ internal static class AmmoTemplateExtensions
             () => instance.MaxExplosionDistance,
             () => $"{instance.MinExplosionDistance} - {instance.MaxExplosionDistance} {"meters".Localized()}"));
 
-        if (instance.FuzeArmTimeSec > 0f)
+        if (AmmoStats.HasFuseArming(instance.FuzeArmTimeSec))
             instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.FuseArming, EItemAttributeId.ExplosionDelay,
                 "FuzeArmTime",
                 () => instance.FuzeArmTimeSec,
-                () => $"{instance.FuzeArmTimeSec}s (~{instance.FuzeArmTimeSec * instance.InitialSpeed:F0}m)",
+                () => AmmoStats.FuseArming(instance.FuzeArmTimeSec, instance.InitialSpeed),
                 displayName: () => "Fuse arming"));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.FragmentCount, EItemAttributeId.FragmentsCount,
             EItemAttributeId.FragmentsCount.GetName(),
             () => instance.FragmentsCount,
-            () => Explosives.FormatFragmentsCount(instance.FragmentsCount),
+            () => AmmoStats.FragmentCount(instance.FragmentsCount),
             tooltip: () => Tooltips.FragmentsCount));
 
         foreach (ItemAttribute attribute in Explosives.CreateFragmentAttributes(instance.FragmentsCount, instance.FragmentType))
@@ -223,7 +207,7 @@ internal static class ThrowWeapExtensions
             }
             else if (id == EItemAttributeId.FragmentsCount)
             {
-                attribute.StringValue = (Func<string>)(() => Explosives.FormatFragmentsCount(instance.FragmentsCount));
+                attribute.StringValue = (Func<string>)(() => AmmoStats.FragmentCount(instance.FragmentsCount));
                 attribute.Tooltip = (Func<string>)(() => Tooltips.FragmentsCount);
             }
         }
@@ -235,12 +219,6 @@ internal static class ThrowWeapExtensions
 
 internal static class Explosives
 {
-    // The game caps fragments fired per explosion at 30, whatever the template lists.
-    private const int MaxFiredFragments = 30;
-
-    public static string FormatFragmentsCount(int count) =>
-        count > MaxFiredFragments ? $"{MaxFiredFragments} ({count})" : count.ToString();
-
     public static IEnumerable<ItemAttribute> CreateFragmentAttributes(int fragmentsCount, string fragmentType)
     {
         if (fragmentsCount <= 0 || string.IsNullOrEmpty(fragmentType)
@@ -260,7 +238,7 @@ internal static class Explosives
 
         yield return CompactAttribute.Create(Settings.FragmentArmorDamage, AmmoAttributeIds.ArmorDamage, "FragmentArmorDamage",
             () => fragment.ArmorDamage,
-            () => $"{fragment.ArmorDamage}%",
+            () => AmmoStats.ArmorDamage(fragment.ArmorDamage),
             displayName: () => "Fragment armor damage",
             tooltip: () => Tooltips.ArmorDamage);
     }
