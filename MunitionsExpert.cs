@@ -2,6 +2,7 @@ using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,30 +10,40 @@ using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
 
-internal enum EAmmoExtraAttributeId
+internal static class AmmoAttributeIds
 {
-    ArmorDamage, FragmentationChance, RicochetChance
+    // Arbitrary values. EFT values are all positive, this avoids future collisons.
+    public const EItemAttributeId ArmorDamage = (EItemAttributeId)(-7703);
+    public const EItemAttributeId FragmentationChance = (EItemAttributeId)(-7702);
+    public const EItemAttributeId RicochetChance = (EItemAttributeId)(-7701);
+
+    public static bool TryUnbox(Il2CppSystem.Enum boxed, out EItemAttributeId id)
+    {
+        id = default;
+        if (boxed == null || IL2CPP.il2cpp_object_get_class(boxed.Pointer) != Il2CppClassPointerStore<EItemAttributeId>.NativeClassPtr)
+            return false;
+
+        id = boxed.Unbox<EItemAttributeId>();
+        return true;
+    }
 }
 
 internal static class IconCache
 {
-    private static readonly Dictionary<Enum, Sprite> Cache = LoadAll();
-
-    public static Sprite Get(Enum id) => Cache.TryGetValue(id, out Sprite sprite) ? sprite : null;
-
-    private static Dictionary<Enum, Sprite> LoadAll()
+    private static readonly Dictionary<EItemAttributeId, Sprite> Cache = new()
     {
-        var cache = new Dictionary<Enum, Sprite>();
-        foreach (EAmmoExtraAttributeId id in Enum.GetValues(typeof(EAmmoExtraAttributeId)))
-            cache[id] = Load(id.ToString());
-        return cache;
-    }
+        [AmmoAttributeIds.ArmorDamage] = Load(nameof(AmmoAttributeIds.ArmorDamage)),
+        [AmmoAttributeIds.FragmentationChance] = Load(nameof(AmmoAttributeIds.FragmentationChance)),
+        [AmmoAttributeIds.RicochetChance] = Load(nameof(AmmoAttributeIds.RicochetChance)),
+    };
+
+    public static bool TryGet(EItemAttributeId id, out Sprite sprite) => Cache.TryGetValue(id, out sprite);
 
     private static Sprite Load(string name)
     {
         using Stream stream = typeof(IconCache).Assembly.GetManifestResourceStream($"{name}.png");
         byte[] bytes = new byte[stream.Length];
-        stream.Read(bytes, 0, bytes.Length);
+        stream.ReadExactly(bytes);
         Texture2D texture = new(2, 2, TextureFormat.RGBA32, false);
         texture.LoadImage(bytes);
         return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Vector2.zero);
@@ -44,7 +55,7 @@ internal static class AmmoBackgroundColor
     public static bool TryGet(Item item, out Color color)
     {
         color = default;
-        if (!Settings.ColorizeBackgrounds.Value || item is not Ammo ammo || ammo.PenetrationPower <= 0)
+        if (!Settings.ColorizeBackgrounds.Value || item?.TryCast<Ammo>() is not Ammo ammo || ammo.PenetrationPower <= 0)
             return false;
         color = Settings.GetArmorClassColor(ammo.AmmoTemplate.GetPenetrationArmorClass());
         return true;
@@ -53,20 +64,24 @@ internal static class AmmoBackgroundColor
 
 internal static class CompactAttribute
 {
-    public static ItemAttribute Create(ConfigEntry<bool> setting, Enum id, string name, Func<float> @base, Func<string> value,
+    public static ItemAttribute Create(ConfigEntry<bool> setting, EItemAttributeId id, string name, Func<float> @base, Func<string> value,
         Func<string> displayName = null, Func<string> tooltip = null,
         EItemAttributeLabelVariations labelVariations = default, bool lessIsGood = false)
     {
-        var attribute = new ItemAttribute(id)
+        var boxedId = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
+        Func<EItemAttributeDisplayType> displayType = () =>
+            setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special;
+        var attribute = new ItemAttribute(boxedId)
         {
             Name = name,
-            DisplayNameFunc = displayName,
             Base = @base,
             StringValue = value,
-            DisplayType = () => setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special,
+            DisplayType = displayType,
             LabelVariations = labelVariations,
             LessIsGood = lessIsGood,
         };
+        if (displayName != null)
+            attribute.DisplayNameFunc = displayName;
         if (tooltip != null)
             attribute.Tooltip = tooltip;
         return attribute;
@@ -86,8 +101,8 @@ internal static class AmmoTemplateExtensions
 {
     public static void AddExtraAttributes(this AmmoTemplate instance)
     {
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.ArmorDamage, EAmmoExtraAttributeId.ArmorDamage,
-            nameof(EAmmoExtraAttributeId.ArmorDamage),
+        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.ArmorDamage, AmmoAttributeIds.ArmorDamage,
+            nameof(AmmoAttributeIds.ArmorDamage),
             () => instance.ArmorDamage,
             () => $"{instance.ArmorDamage}%",
             displayName: () => "Armor damage",
@@ -109,15 +124,15 @@ internal static class AmmoTemplateExtensions
                 labelVariations: EItemAttributeLabelVariations.Colored,
                 lessIsGood: true));
 
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.FragmentationChance, EAmmoExtraAttributeId.FragmentationChance,
-            nameof(EAmmoExtraAttributeId.FragmentationChance),
+        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.FragmentationChance, AmmoAttributeIds.FragmentationChance,
+            nameof(AmmoAttributeIds.FragmentationChance),
             () => instance.FragmentationChance,
             () => Percent(instance.FragmentationChance),
             displayName: () => "Fragmentation chance",
             tooltip: () => Tooltips.FragmentationChance));
 
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.RicochetChance, EAmmoExtraAttributeId.RicochetChance,
-            nameof(EAmmoExtraAttributeId.RicochetChance),
+        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.RicochetChance, AmmoAttributeIds.RicochetChance,
+            nameof(AmmoAttributeIds.RicochetChance),
             () => instance.RicochetChance,
             () => Percent(instance.RicochetChance),
             displayName: () => "Ricochet chance",
@@ -200,16 +215,16 @@ internal static class ThrowWeapExtensions
     {
         foreach (ItemAttribute attribute in instance.Attributes)
         {
-            if (attribute.Id is not EItemAttributeId id)
+            if (!AmmoAttributeIds.TryUnbox(attribute.Id, out var id))
                 continue;
             if (id == EItemAttributeId.MaximumThrowDamage)
             {
-                attribute.Tooltip = () => Tooltips.BlastDamage;
+                attribute.Tooltip = (Func<string>)(() => Tooltips.BlastDamage);
             }
             else if (id == EItemAttributeId.FragmentsCount)
             {
-                attribute.StringValue = () => Explosives.FormatFragmentsCount(instance.FragmentsCount);
-                attribute.Tooltip = () => Tooltips.FragmentsCount;
+                attribute.StringValue = (Func<string>)(() => Explosives.FormatFragmentsCount(instance.FragmentsCount));
+                attribute.Tooltip = (Func<string>)(() => Tooltips.FragmentsCount);
             }
         }
 
@@ -230,7 +245,7 @@ internal static class Explosives
     {
         if (fragmentsCount <= 0 || string.IsNullOrEmpty(fragmentType)
             || !Singleton<ItemFactory>.Instance.ItemTemplates.TryGetValue(fragmentType, out ItemTemplate template)
-            || template is not AmmoTemplate fragment)
+            || template?.TryCast<AmmoTemplate>() is not AmmoTemplate fragment)
             yield break;
 
         yield return CompactAttribute.Create(Settings.FragmentDamage, EItemAttributeId.MaxAmmoDamage, "FragmentDamage",
@@ -243,17 +258,17 @@ internal static class Explosives
             () => fragment.PenetrationPower.ToString(),
             displayName: () => "Fragment penetration");
 
-        yield return CompactAttribute.Create(Settings.FragmentArmorDamage, EAmmoExtraAttributeId.ArmorDamage, "FragmentArmorDamage",
+        yield return CompactAttribute.Create(Settings.FragmentArmorDamage, AmmoAttributeIds.ArmorDamage, "FragmentArmorDamage",
             () => fragment.ArmorDamage,
             () => $"{fragment.ArmorDamage}%",
             displayName: () => "Fragment armor damage",
             tooltip: () => Tooltips.ArmorDamage);
     }
 
-    public static void SetTooltip(List<ItemAttribute> attributes, EItemAttributeId id, Func<string> tooltip)
+    public static void SetTooltip(Il2CppSystem.Collections.Generic.List<ItemAttribute> attributes, EItemAttributeId id, Func<string> tooltip)
     {
         foreach (ItemAttribute attribute in attributes)
-            if (attribute.Id is EItemAttributeId attributeId && attributeId == id)
+            if (AmmoAttributeIds.TryUnbox(attribute.Id, out var attributeId) && attributeId == id)
                 attribute.Tooltip = tooltip;
     }
 }

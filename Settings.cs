@@ -1,4 +1,5 @@
 using BepInEx.Configuration;
+using System;
 using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
@@ -30,6 +31,15 @@ internal static class Settings
 
     public static void Init(ConfigFile config)
     {
+        if (!TomlTypeConverter.CanConvert(typeof(Color)))
+            TomlTypeConverter.AddConverter(typeof(Color), new TypeConverter
+            {
+                ConvertToString = (value, _) => "#" + ColorUtility.ToHtmlStringRGBA((Color)value),
+                ConvertToObject = (text, _) => ColorUtility.TryParseHtmlString(text, out Color color)
+                    ? color
+                    : throw new FormatException($"Invalid RGBA color '{text}'."),
+            });
+
         ColorizeBackgrounds = Bind(config, ColorsSection, "Enabled", true,
             "Color ammo icon backgrounds by armor class penetration.");
         ArmorClassColors = [

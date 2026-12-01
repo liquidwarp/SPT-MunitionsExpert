@@ -1,8 +1,7 @@
-using System;
 using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
@@ -13,15 +12,13 @@ internal class StaticIconsPatch : ModulePatch
         typeof(StaticIcons).GetMethod(nameof(StaticIcons.GetAttributeIcon), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPrefix]
-    private static bool PatchPrefix(Enum id) =>
-        IconCache.Get(id) == null;
-
-    [PatchPostfix]
-    private static void PatchPostfix(ref Sprite __result, Enum id)
+    private static bool PatchPrefix(Il2CppSystem.Enum id, ref Sprite __result)
     {
-        Sprite sprite = IconCache.Get(id);
-        if (sprite != null)
-            __result = sprite;
+        if (!AmmoAttributeIds.TryUnbox(id, out var attributeId) || !IconCache.TryGet(attributeId, out var sprite))
+            return true;
+
+        __result = sprite;
+        return false;
     }
 }
 

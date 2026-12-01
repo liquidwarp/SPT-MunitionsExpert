@@ -2,7 +2,7 @@ using System.Reflection;
 using EFT.HandBook;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
@@ -13,10 +13,10 @@ internal class ItemViewPatch : ModulePatch
         typeof(ItemView).GetMethod(nameof(ItemView.UpdateColor), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPrefix]
-    private static void PatchPrefix(ItemView __instance, ref Color ___BackgroundColor)
+    private static void PatchPrefix(ItemView __instance)
     {
         if (AmmoBackgroundColor.TryGet(__instance.Item, out Color color))
-            ___BackgroundColor = color;
+            __instance.BackgroundColor = color;
     }
 }
 
