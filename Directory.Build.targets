@@ -34,6 +34,7 @@ internal static class MyModInfo
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ReleaseDir)\$(ModDir)">
             <Output TaskParameter="CopiedFiles" ItemName="PackagedFiles" />
         </Copy>
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)README.md;$(MSBuildThisFileDirectory)UNLICENSE;$(MSBuildThisFileDirectory)LICENSE-NCSA" DestinationFolder="$(ReleaseDir)\licenses\MunitionsExpert" />
         <Message Importance="High" Text="$(MSBuildProjectName) packaged to @(PackagedFiles->'%(FullPath)')" />
     </Target>
 </Project>
