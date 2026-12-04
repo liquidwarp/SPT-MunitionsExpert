@@ -33,7 +33,6 @@ public sealed class ClientCompatibilityTests
     [TestCase("AmmoTemplatePatch", "EFT.InventoryLogic.AmmoTemplate", "GetCachedReadonlyQualities")]
     [TestCase("ThrowWeapPatch", "EFT.InventoryLogic.ThrowWeap", ".ctor",
         "System.String", "EFT.InventoryLogic.ThrowWeapTemplate")]
-    [TestCase("ItemViewPatch", "EFT.UI.DragAndDrop.ItemView", "UpdateColor")]
     [TestCase("EntityIconPatch", "EFT.HandBook.EntityIcon", "Show",
         "EFT.InventoryLogic.Item")]
     public void PatchResolvesInstalledSignature(string patchName, string declaringType, string methodName, params string[] parameters)
@@ -63,6 +62,22 @@ public sealed class ClientCompatibilityTests
             foreach (var argument in hook.GetParameters().Where(p => !p.Name.StartsWith("__", StringComparison.Ordinal)))
                 Assert.That(target.GetParameters().Any(p => p.Name == argument.Name && p.ParameterType == argument.ParameterType),
                     Is.True, $"{patchName} requires {argument.Name} on {target.Name}");
+        }
+    }
+
+    [Test]
+    public void AmmoColorsBindToTheNativeMethodsThatSetTheBaseColor()
+    {
+        var targets = ItemViewPatch.TargetMethods().ToArray();
+        Assert.That(targets.Select(target => target.DeclaringType.Name), Is.EquivalentTo(new[]
+        {
+            "ItemView", "GridItemView", "SelectableSlotItemView", "TextOnlySelectableSlotItemView"
+        }));
+        foreach (var target in targets)
+        {
+            Assert.That(target.Name, Is.EqualTo("UpdateStaticInfo"));
+            Assert.That(target.GetParameters(), Is.Empty);
+            Assert.That(((MethodInfo)target).ReturnType, Is.EqualTo(typeof(void)));
         }
     }
 

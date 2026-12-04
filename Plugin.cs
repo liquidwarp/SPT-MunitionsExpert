@@ -1,5 +1,7 @@
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.MunitionsExpert;
 
@@ -10,10 +12,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Settings.Init(Config);
-        new CompactCharacteristicPanelPatch().Enable();
-        new AmmoTemplatePatch().Enable();
-        new ThrowWeapPatch().Enable();
-        new ItemViewPatch().Enable();
-        new EntityIconPatch().Enable();
+        new PatchManager(this, autoPatch: true).EnablePatches();
+        new Harmony(MyModInfo.MOD_GUID).PatchAll(typeof(Plugin).Assembly);
     }
 }
