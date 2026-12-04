@@ -12,6 +12,8 @@ MunitionsExpert patches **8 EFT client targets** on SPT 5.0 BE `0208cf7` (EFT 48
 
 ## Ammunition background colors
 
+On EFT build 48982, Il2CppInterop warns that `ItemView.UpdateStaticInfo()` is inlined into `GridItemView.UpdateStaticInfo()`. Grid refreshes therefore bypass the base postfix. MunitionsExpert patches the grid override directly, so stash tiles still receive their ammo color. The base postfix covers views that use the inherited implementation. [Patch targets](../BackgroundColorPatches.cs)
+
 With colorization enabled, ammo with positive penetration power uses the configured color for its penetration class. Each of the four item views writes its own base color during binding. Their shared postfix updates the current and original background colors, initializes the animator with that color, then calls EFT’s `UpdateColor()` to apply the current highlight state. [Color selection](../MunitionsExpert.cs) · [Settings](../Settings.cs)
 
 | Patch | Target | Hook | Feature |
