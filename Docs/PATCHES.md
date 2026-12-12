@@ -1,6 +1,8 @@
 # Harmony patch inventory
 
-MunitionsExpert patches **8 EFT client targets** on SPT 5.0 BE `0208cf7` (EFT 48982). SPT’s `PatchManager.EnablePatches()` discovers four `ModulePatch` classes. Harmony’s `PatchAll` discovers `ItemViewPatch`, which targets four separate view methods. A method with both a prefix and a postfix counts once. [Client registration](../Plugin.cs)
+MunitionsExpert patches **8 EFT client targets** on SPT 5.0 BE `c8ab681` (EFT 48982). SPT’s `PatchManager.EnablePatches()` discovers four `ModulePatch` classes. Harmony’s `PatchAll` discovers `ItemViewPatch`, which targets four separate view methods. A method with both a prefix and a postfix counts once. [Client registration](../Plugin.cs)
+
+Before enabling patches, MunitionsExpert registers its three [custom attribute IDs](../MunitionsExpert.cs) on IL2CPP’s `EItemAttributeId` with the prefix `MunitionsExpert_`. For example, `MunitionsExpert_ArmorDamage` maps to `-7703`. Inspection labels and embedded icon names stay unchanged.
 
 ## Ammunition and throwable inspection
 
@@ -25,5 +27,7 @@ With colorization enabled, ammo with positive penetration power uses the configu
 | `EntityIconPatch` | `EntityIcon.Show(Item)` | Postfix | Applies the same penetration-class color to the handbook icon’s color panel. [Source](../BackgroundColorPatches.cs) |
 
 ## Verification
+
+The offline tests check for duplicate IDs and conflicts with the installed enum. For a runtime check, load ArmorExpert and MunitionsExpert in both orders. Use `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())` to verify that all stock entries and both sets of custom names survive. The generated managed enum only contains the stock entries.
 
 Run `./build.ps1 -Test` from the checkout root. The compatibility tests resolve the four SPT patch targets, check the four color-binding methods and verify the three embedded icons. Separate tests check the fragment cap and the armor-damage percentage calculation against the installed native game code. [Build script](../build.ps1) · [Binding and icon tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)

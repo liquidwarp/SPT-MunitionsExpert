@@ -28,6 +28,22 @@ public sealed class ClientCompatibilityTests
         return null;
     }
 
+    [Test]
+    public void InjectedAttributesHaveDistinctIdsOutsideTheInstalledEnum()
+    {
+        var stock = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
+            .GetType("EFT.InventoryLogic.EItemAttributeId", throwOnError: true);
+        var values = AmmoAttributeIds.GetEnumValues();
+        Assert.That(values.Values, Is.Unique);
+        foreach (var (name, value) in values)
+        {
+            Assert.That(stock.IsEnumDefined(name), Is.False, name);
+            Assert.That(stock.IsEnumDefined(value), Is.False, name);
+        }
+        foreach (var field in typeof(AmmoAttributeIds).GetFields(BindingFlags.Public | BindingFlags.Static))
+            Assert.That(values[$"MunitionsExpert_{field.Name}"], Is.EqualTo(field.GetRawConstantValue()));
+    }
+
     [TestCase("CompactCharacteristicPanelPatch", "EFT.UI.CompactCharacteristicPanel", "Show",
         "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
     [TestCase("AmmoTemplatePatch", "EFT.InventoryLogic.AmmoTemplate", "GetCachedReadonlyQualities")]

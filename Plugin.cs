@@ -1,6 +1,8 @@
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
+using EFT.InventoryLogic;
 using HarmonyLib;
+using Il2CppInterop.Runtime.Injection;
 using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.MunitionsExpert;
@@ -12,6 +14,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Settings.Init(Config);
+        EnumInjector.InjectEnumValues<EItemAttributeId>(AmmoAttributeIds.GetEnumValues());
         new PatchManager(this, autoPatch: true).EnablePatches();
         new Harmony(MyModInfo.MOD_GUID).PatchAll(typeof(Plugin).Assembly);
     }

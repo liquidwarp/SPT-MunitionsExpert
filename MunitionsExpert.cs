@@ -12,10 +12,17 @@ namespace Liquidwarp.MunitionsExpert;
 
 internal static class AmmoAttributeIds
 {
-    // Arbitrary values. EFT values are all positive, this avoids future collisons.
+    // Keep these IDs stable. They are also registered on EFT's EItemAttributeId.
     public const EItemAttributeId ArmorDamage = (EItemAttributeId)(-7703);
     public const EItemAttributeId FragmentationChance = (EItemAttributeId)(-7702);
     public const EItemAttributeId RicochetChance = (EItemAttributeId)(-7701);
+
+    internal static Dictionary<string, object> GetEnumValues() => new()
+    {
+        ["MunitionsExpert_ArmorDamage"] = (int)ArmorDamage,
+        ["MunitionsExpert_FragmentationChance"] = (int)FragmentationChance,
+        ["MunitionsExpert_RicochetChance"] = (int)RicochetChance,
+    };
 
     public static bool TryUnbox(Il2CppSystem.Enum boxed, out EItemAttributeId id)
     {
