@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="SPTushonka.Analyzers.IL2CPP" Version="1.3.5.1-48982.7" PrivateAssets="all" />
         <InternalsVisibleTo Include="$(Authors)-MunitionsExpert.Tests" />
         <Reference Include="$(SPTPath)\BepInEx\core\0Harmony.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Core.dll" Private="false" />
