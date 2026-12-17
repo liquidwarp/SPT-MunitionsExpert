@@ -13,7 +13,8 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
     [PatchPrefix]
     private static void PatchPrefix(ItemAttribute itemAttribute)
     {
-        if (!AmmoAttributeIds.TryUnbox(itemAttribute?.Id, out var id) || !IconCache.TryGet(id, out var sprite))
+        if (itemAttribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id)
+            || !IconCache.TryGet(id, out var sprite))
             return;
 
         // Hook the caller because the IL2CPP detour reboxes GetAttributeIcon's Enum argument.

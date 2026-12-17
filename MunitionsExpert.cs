@@ -2,6 +2,7 @@ using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
+using EFT.UI.DragAndDrop;
 using Il2CppInterop.Runtime;
 using System;
 using System.Collections.Generic;
@@ -23,16 +24,6 @@ internal static class AmmoAttributeIds
         ["MunitionsExpert_FragmentationChance"] = (int)FragmentationChance,
         ["MunitionsExpert_RicochetChance"] = (int)RicochetChance,
     };
-
-    public static bool TryUnbox(Il2CppSystem.Enum boxed, out EItemAttributeId id)
-    {
-        id = default;
-        if (boxed == null || IL2CPP.il2cpp_object_get_class(boxed.Pointer) != Il2CppClassPointerStore<EItemAttributeId>.NativeClassPtr)
-            return false;
-
-        id = boxed.Unbox<EItemAttributeId>();
-        return true;
-    }
 }
 
 internal static class IconCache
@@ -59,10 +50,20 @@ internal static class IconCache
 
 internal static class AmmoBackgroundColor
 {
+    public static void Apply(ItemView view)
+    {
+        if (!TryGet(view.Item, out Color color)) return;
+
+        view.BackgroundColor = color;
+        view.OriginalBackgroundColor = color;
+        view.Animator.Init(color);
+        view.UpdateColor();
+    }
+
     public static bool TryGet(Item item, out Color color)
     {
         color = default;
-        if (!Settings.ColorizeBackgrounds.Value || item?.TryCast<Ammo>() is not Ammo ammo || ammo.PenetrationPower <= 0)
+        if (!Settings.ColorizeBackgrounds.Value || item is not Ammo ammo || ammo.PenetrationPower <= 0)
             return false;
         color = Settings.GetArmorClassColor(ammo.AmmoTemplate.GetPenetrationArmorClass());
         return true;
@@ -206,7 +207,7 @@ internal static class ThrowWeapExtensions
     {
         foreach (ItemAttribute attribute in instance.Attributes)
         {
-            if (!AmmoAttributeIds.TryUnbox(attribute.Id, out var id))
+            if (attribute.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id))
                 continue;
             if (id == EItemAttributeId.MaximumThrowDamage)
             {
@@ -230,7 +231,7 @@ internal static class Explosives
     {
         if (fragmentsCount <= 0 || string.IsNullOrEmpty(fragmentType)
             || !Singleton<ItemFactory>.Instance.ItemTemplates.TryGetValue(fragmentType, out ItemTemplate template)
-            || template?.TryCast<AmmoTemplate>() is not AmmoTemplate fragment)
+            || template is not AmmoTemplate fragment)
             yield break;
 
         yield return CompactAttribute.Create(Settings.FragmentDamage, EItemAttributeId.MaxAmmoDamage, "FragmentDamage",
@@ -253,7 +254,7 @@ internal static class Explosives
     public static void SetTooltip(Il2CppSystem.Collections.Generic.List<ItemAttribute> attributes, EItemAttributeId id, Func<string> tooltip)
     {
         foreach (ItemAttribute attribute in attributes)
-            if (AmmoAttributeIds.TryUnbox(attribute.Id, out var attributeId) && attributeId == id)
+            if (attribute.Id is { } boxed && boxed.TryUnbox<EItemAttributeId>(out var attributeId) && attributeId == id)
                 attribute.Tooltip = tooltip;
     }
 }

@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Reflection;
-using HarmonyLib;
 using EFT.HandBook;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
@@ -9,26 +7,41 @@ using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
 
-[HarmonyPatch]
-internal static class ItemViewPatch
+// Each native implementation sets its own base color when the view binds an item.
+internal sealed class ItemViewPatch : ModulePatch
 {
-    // Each of these native implementations sets its own base color when the view binds an item.
-    internal static IEnumerable<MethodBase> TargetMethods()
-    {
-        foreach (var type in new[] { typeof(ItemView), typeof(GridItemView), typeof(SelectableSlotItemView), typeof(TextOnlySelectableSlotItemView) })
-            yield return type.GetMethod(nameof(ItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
-    }
+    protected override MethodBase GetTargetMethod() =>
+        typeof(ItemView).GetMethod(nameof(ItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
-    [HarmonyPostfix]
-    private static void PatchPostfix(ItemView __instance)
-    {
-        if (!AmmoBackgroundColor.TryGet(__instance.Item, out Color color)) return;
+    [PatchPostfix]
+    private static void PatchPostfix(ItemView __instance) => AmmoBackgroundColor.Apply(__instance);
+}
 
-        __instance.BackgroundColor = color;
-        __instance.OriginalBackgroundColor = color;
-        __instance.Animator.Init(color);
-        __instance.UpdateColor();
-    }
+internal sealed class GridItemViewPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(GridItemView).GetMethod(nameof(GridItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+
+    [PatchPostfix]
+    private static void PatchPostfix(ItemView __instance) => AmmoBackgroundColor.Apply(__instance);
+}
+
+internal sealed class SelectableSlotItemViewPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(SelectableSlotItemView).GetMethod(nameof(SelectableSlotItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+
+    [PatchPostfix]
+    private static void PatchPostfix(ItemView __instance) => AmmoBackgroundColor.Apply(__instance);
+}
+
+internal sealed class TextOnlySelectableSlotItemViewPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(TextOnlySelectableSlotItemView).GetMethod(nameof(TextOnlySelectableSlotItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+
+    [PatchPostfix]
+    private static void PatchPostfix(ItemView __instance) => AmmoBackgroundColor.Apply(__instance);
 }
 
 internal class EntityIconPatch : ModulePatch

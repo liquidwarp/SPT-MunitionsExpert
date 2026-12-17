@@ -51,9 +51,14 @@ public sealed class ClientCompatibilityTests
         "System.String", "EFT.InventoryLogic.ThrowWeapTemplate")]
     [TestCase("EntityIconPatch", "EFT.HandBook.EntityIcon", "Show",
         "EFT.InventoryLogic.Item")]
+    [TestCase("ItemViewPatch", "EFT.UI.DragAndDrop.ItemView", "UpdateStaticInfo")]
+    [TestCase("GridItemViewPatch", "EFT.UI.DragAndDrop.GridItemView", "UpdateStaticInfo")]
+    [TestCase("SelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.SelectableSlotItemView", "UpdateStaticInfo")]
+    [TestCase("TextOnlySelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.TextOnlySelectableSlotItemView", "UpdateStaticInfo")]
     public void PatchResolvesInstalledSignature(string patchName, string declaringType, string methodName, params string[] parameters)
     {
         Type patch = PluginAssembly.GetType($"Liquidwarp.MunitionsExpert.{patchName}", throwOnError: true);
+        Assert.That(patch.BaseType.FullName, Is.EqualTo("SPTushonka.Reflection.Patching.ModulePatch"));
         // GetTargetMethod only inspects types. Skip the base constructor, which initializes Harmony.
         object instance = RuntimeHelpers.GetUninitializedObject(patch);
         var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -71,29 +76,16 @@ public sealed class ClientCompatibilityTests
         }
 
         // Harmony binds ordinary prefix/postfix arguments by name.
-        foreach (var hook in patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+        var hooks = patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .Where(m => m.Name is "PatchPrefix" or "PatchPostfix").ToArray();
+        Assert.That(hooks, Is.Not.Empty);
+        foreach (var hook in hooks)
         {
-            if (hook.Name is not ("PatchPrefix" or "PatchPostfix"))
-                continue;
+            Assert.That(hook.CustomAttributes.Select(a => a.AttributeType.FullName),
+                Does.Contain($"SPTushonka.Reflection.Patching.{hook.Name}Attribute"));
             foreach (var argument in hook.GetParameters().Where(p => !p.Name.StartsWith("__", StringComparison.Ordinal)))
                 Assert.That(target.GetParameters().Any(p => p.Name == argument.Name && p.ParameterType == argument.ParameterType),
                     Is.True, $"{patchName} requires {argument.Name} on {target.Name}");
-        }
-    }
-
-    [Test]
-    public void AmmoColorsBindToTheNativeMethodsThatSetTheBaseColor()
-    {
-        var targets = ItemViewPatch.TargetMethods().ToArray();
-        Assert.That(targets.Select(target => target.DeclaringType.Name), Is.EquivalentTo(new[]
-        {
-            "ItemView", "GridItemView", "SelectableSlotItemView", "TextOnlySelectableSlotItemView"
-        }));
-        foreach (var target in targets)
-        {
-            Assert.That(target.Name, Is.EqualTo("UpdateStaticInfo"));
-            Assert.That(target.GetParameters(), Is.Empty);
-            Assert.That(((MethodInfo)target).ReturnType, Is.EqualTo(typeof(void)));
         }
     }
 
