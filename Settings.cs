@@ -4,32 +4,36 @@ using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
 
-internal static class Settings
+internal sealed class Settings
 {
     private const string ColorsSection = "Background Colors";
     private const string StatsSection = "Inspect Stats";
 
-    private static int _order = 1000;
+    // Plugin.Load binds all entries before enabling any patches.
+    public static Settings Current { get; private set; } = null!;
+    public static void Init(ConfigFile config) => Current = new(config);
 
-    public static ConfigEntry<bool> ColorizeBackgrounds { get; private set; }
-    private static ConfigEntry<Color>[] ArmorClassColors { get; set; }
+    private int _order = 1000;
 
-    public static ConfigEntry<bool> ArmorDamage { get; private set; }
-    public static ConfigEntry<bool> DurabilityBurn { get; private set; }
-    public static ConfigEntry<bool> HeatFactor { get; private set; }
-    public static ConfigEntry<bool> FragmentationChance { get; private set; }
-    public static ConfigEntry<bool> RicochetChance { get; private set; }
-    public static ConfigEntry<bool> MisfireChance { get; private set; }
-    public static ConfigEntry<bool> FeedFailureChance { get; private set; }
-    public static ConfigEntry<bool> BlastDamage { get; private set; }
-    public static ConfigEntry<bool> ExplosionRadius { get; private set; }
-    public static ConfigEntry<bool> FuseArming { get; private set; }
-    public static ConfigEntry<bool> FragmentCount { get; private set; }
-    public static ConfigEntry<bool> FragmentDamage { get; private set; }
-    public static ConfigEntry<bool> FragmentPenetration { get; private set; }
-    public static ConfigEntry<bool> FragmentArmorDamage { get; private set; }
+    public ConfigEntry<bool> ColorizeBackgrounds { get; }
+    private ConfigEntry<Color>[] ArmorClassColors { get; }
 
-    public static void Init(ConfigFile config)
+    public ConfigEntry<bool> ArmorDamage { get; }
+    public ConfigEntry<bool> DurabilityBurn { get; }
+    public ConfigEntry<bool> HeatFactor { get; }
+    public ConfigEntry<bool> FragmentationChance { get; }
+    public ConfigEntry<bool> RicochetChance { get; }
+    public ConfigEntry<bool> MisfireChance { get; }
+    public ConfigEntry<bool> FeedFailureChance { get; }
+    public ConfigEntry<bool> BlastDamage { get; }
+    public ConfigEntry<bool> ExplosionRadius { get; }
+    public ConfigEntry<bool> FuseArming { get; }
+    public ConfigEntry<bool> FragmentCount { get; }
+    public ConfigEntry<bool> FragmentDamage { get; }
+    public ConfigEntry<bool> FragmentPenetration { get; }
+    public ConfigEntry<bool> FragmentArmorDamage { get; }
+
+    private Settings(ConfigFile config)
     {
         if (!TomlTypeConverter.CanConvert(typeof(Color)))
             TomlTypeConverter.AddConverter(typeof(Color), new TypeConverter
@@ -70,17 +74,17 @@ internal static class Settings
             Tooltips.ArmorDamage);
     }
 
-    public static Color GetArmorClassColor(int armorClass) =>
+    public Color GetArmorClassColor(int armorClass) =>
         ArmorClassColors[AmmoStats.ColorIndex(armorClass, ArmorClassColors.Length)].Value;
 
-    private static ConfigEntry<Color> BindColor(ConfigFile config, string key, Color defaultValue, string penetrates) =>
+    private ConfigEntry<Color> BindColor(ConfigFile config, string key, Color defaultValue, string penetrates) =>
         Bind(config, ColorsSection, key, defaultValue, $"Background color of ammo with penetration {penetrates}.");
 
-    private static ConfigEntry<bool> BindStat(ConfigFile config, string key, string description, string tooltip = null) =>
+    private ConfigEntry<bool> BindStat(ConfigFile config, string key, string description, string? tooltip = null) =>
         Bind(config, StatsSection, key, true,
             $"Show {char.ToLowerInvariant(description[0])}{description.Substring(1)}" + (tooltip != null ? $" {tooltip}" : ""));
 
-    private static ConfigEntry<T> Bind<T>(ConfigFile config, string section, string key, T defaultValue, string description) =>
+    private ConfigEntry<T> Bind<T>(ConfigFile config, string section, string key, T defaultValue, string description) =>
         config.Bind(section, key, defaultValue,
             new ConfigDescription(description, null, new ConfigurationManagerAttributes { Order = _order-- }));
 }

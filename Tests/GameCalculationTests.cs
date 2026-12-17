@@ -8,11 +8,14 @@ namespace Liquidwarp.MunitionsExpert.Tests;
 [SetCulture("en-US")]
 public sealed class GameCalculationTests
 {
-    private PEReader _game;
+    private PEReader _game = null!; // Opened once before NUnit runs the fixture.
 
     [OneTimeSetUp]
-    public void OpenGameAssembly() =>
-        _game = new PEReader(File.OpenRead(Path.Combine((string)AppContext.GetData("SPTPath"), "GameAssembly.dll")));
+    public void OpenGameAssembly()
+    {
+        var install = AppContext.GetData("SPTPath") as string ?? throw new InvalidOperationException("Missing SPTPath.");
+        _game = new PEReader(File.OpenRead(Path.Combine(install, "GameAssembly.dll")));
+    }
 
     [OneTimeTearDown]
     public void CloseGameAssembly() => _game?.Dispose();

@@ -10,7 +10,7 @@ namespace Liquidwarp.MunitionsExpert;
 // Each native implementation sets its own base color when the view binds an item.
 internal sealed class ItemViewPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(ItemView).GetMethod(nameof(ItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
     [PatchPostfix]
@@ -19,7 +19,7 @@ internal sealed class ItemViewPatch : ModulePatch
 
 internal sealed class GridItemViewPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(GridItemView).GetMethod(nameof(GridItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
     [PatchPostfix]
@@ -28,7 +28,7 @@ internal sealed class GridItemViewPatch : ModulePatch
 
 internal sealed class SelectableSlotItemViewPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(SelectableSlotItemView).GetMethod(nameof(SelectableSlotItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
     [PatchPostfix]
@@ -37,7 +37,7 @@ internal sealed class SelectableSlotItemViewPatch : ModulePatch
 
 internal sealed class TextOnlySelectableSlotItemViewPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(TextOnlySelectableSlotItemView).GetMethod(nameof(TextOnlySelectableSlotItemView.UpdateStaticInfo), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
     [PatchPostfix]
@@ -46,11 +46,11 @@ internal sealed class TextOnlySelectableSlotItemViewPatch : ModulePatch
 
 internal class EntityIconPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(EntityIcon).GetMethod(nameof(EntityIcon.Show), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPostfix]
-    private static void PatchPostfix(EntityIcon __instance, Item item)
+    private static void PatchPostfix(EntityIcon __instance, Item? item)
     {
         if (AmmoBackgroundColor.TryGet(item, out Color color))
             __instance._colorPanel.color = color;

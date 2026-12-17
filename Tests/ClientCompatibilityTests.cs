@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using Il2CppInterop.Common;
 using NUnit.Framework;
 
 namespace Liquidwarp.MunitionsExpert.Tests;
@@ -8,8 +9,10 @@ namespace Liquidwarp.MunitionsExpert.Tests;
 public sealed class ClientCompatibilityTests
 {
     private static readonly Assembly PluginAssembly = typeof(AmmoStats).Assembly;
-    private readonly AssemblyLoadContext _context = AssemblyLoadContext.GetLoadContext(PluginAssembly);
-    private readonly string _bepInEx = Path.Combine((string)AppContext.GetData("SPTPath"), "BepInEx");
+    private readonly AssemblyLoadContext _context = AssemblyLoadContext.GetLoadContext(PluginAssembly)
+        ?? throw new InvalidOperationException("Missing plugin assembly load context.");
+    private readonly string _bepInEx = Path.Combine(
+        AppContext.GetData("SPTPath") as string ?? throw new InvalidOperationException("Missing SPTPath."), "BepInEx");
 
     [OneTimeSetUp]
     public void UseInstalledAssemblies() => _context.Resolving += Resolve;
@@ -17,7 +20,7 @@ public sealed class ClientCompatibilityTests
     [OneTimeTearDown]
     public void ReleaseResolver() => _context.Resolving -= Resolve;
 
-    private Assembly Resolve(AssemblyLoadContext context, AssemblyName name)
+    private Assembly? Resolve(AssemblyLoadContext context, AssemblyName name)
     {
         foreach (string folder in new[] { "interop", "core", @"plugins\sptushonka" })
         {
@@ -29,10 +32,21 @@ public sealed class ClientCompatibilityTests
     }
 
     [Test]
+    public void ThrowableAttributeCallbacksDoNotRetainTheirOwner()
+    {
+        var item = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
+            .GetType("EFT.InventoryLogic.Item") ?? throw new TypeLoadException("EFT.InventoryLogic.Item");
+        var captures = typeof(ThrowWeapExtensions).GetNestedTypes(BindingFlags.NonPublic)
+            .SelectMany(t => t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
+        Assert.That(captures.Where(field => item.IsAssignableFrom(field.FieldType)), Is.Empty,
+            "The native grenade owns its callbacks. Capturing the item keeps both alive.");
+    }
+
+    [Test]
     public void InjectedAttributesHaveDistinctIdsOutsideTheInstalledEnum()
     {
         var stock = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
-            .GetType("EFT.InventoryLogic.EItemAttributeId", throwOnError: true);
+            .GetType("EFT.InventoryLogic.EItemAttributeId") ?? throw new TypeLoadException("EFT.InventoryLogic.EItemAttributeId");
         var values = AmmoAttributeIds.GetEnumValues();
         Assert.That(values.Values, Is.Unique);
         foreach (var (name, value) in values)
@@ -57,16 +71,20 @@ public sealed class ClientCompatibilityTests
     [TestCase("TextOnlySelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.TextOnlySelectableSlotItemView", "UpdateStaticInfo")]
     public void PatchResolvesInstalledSignature(string patchName, string declaringType, string methodName, params string[] parameters)
     {
-        Type patch = PluginAssembly.GetType($"Liquidwarp.MunitionsExpert.{patchName}", throwOnError: true);
-        Assert.That(patch.BaseType.FullName, Is.EqualTo("SPTushonka.Reflection.Patching.ModulePatch"));
+        Type patch = PluginAssembly.GetType($"Liquidwarp.MunitionsExpert.{patchName}") ?? throw new TypeLoadException(patchName);
+        Assert.That(patch.BaseType?.FullName, Is.EqualTo("SPTushonka.Reflection.Patching.ModulePatch"));
         // GetTargetMethod only inspects types. Skip the base constructor, which initializes Harmony.
         object instance = RuntimeHelpers.GetUninitializedObject(patch);
-        var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance);
-        var target = (MethodBase)lookup.Invoke(instance, null);
-        Assert.That(target, Is.Not.Null);
-        Assert.That(target.DeclaringType.FullName, Is.EqualTo(declaringType));
+        var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new MissingMethodException(patchName, "GetTargetMethod");
+        var target = lookup.Invoke(instance, null) as MethodBase
+            ?? throw new AssertionException($"{patchName} did not resolve {declaringType}.{methodName}");
+        Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null,
+            $"{patchName} must bind to a generated IL2CPP method with a native pointer field");
+        Assert.That(target.DeclaringType?.FullName, Is.EqualTo(declaringType));
         Assert.That(target.Name, Is.EqualTo(methodName));
-        Assert.That(target.GetParameters().Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
+        var targetParameters = target.GetParameters();
+        Assert.That(targetParameters.Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
         if (target is MethodInfo method)
         {
             string expectedReturn = patchName == "AmmoTemplatePatch"
@@ -75,17 +93,36 @@ public sealed class ClientCompatibilityTests
             Assert.That(method.ReturnType.ToString(), Is.EqualTo(expectedReturn));
         }
 
-        // Harmony binds ordinary prefix/postfix arguments by name.
         var hooks = patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
             .Where(m => m.Name is "PatchPrefix" or "PatchPostfix").ToArray();
-        Assert.That(hooks, Is.Not.Empty);
+        string[] expectedHooks = patchName switch
+        {
+            "AmmoTemplatePatch" => ["PatchPrefix", "PatchPostfix"],
+            "CompactCharacteristicPanelPatch" => ["PatchPrefix"],
+            _ => ["PatchPostfix"]
+        };
+        Assert.That(hooks.Select(h => h.Name), Is.EquivalentTo(expectedHooks));
         foreach (var hook in hooks)
         {
             Assert.That(hook.CustomAttributes.Select(a => a.AttributeType.FullName),
                 Does.Contain($"SPTushonka.Reflection.Patching.{hook.Name}Attribute"));
-            foreach (var argument in hook.GetParameters().Where(p => !p.Name.StartsWith("__", StringComparison.Ordinal)))
-                Assert.That(target.GetParameters().Any(p => p.Name == argument.Name && p.ParameterType == argument.ParameterType),
-                    Is.True, $"{patchName} requires {argument.Name} on {target.Name}");
+            var arguments = hook.GetParameters();
+            if (patchName == "AmmoTemplatePatch")
+            {
+                var state = arguments.Single(p => p.Name == "__state");
+                bool prefix = hook.Name == "PatchPrefix";
+                Assert.That(state.IsOut, Is.EqualTo(prefix));
+                Assert.That(state.ParameterType, Is.EqualTo(prefix ? typeof(bool).MakeByRefType() : typeof(bool)));
+            }
+            foreach (var argument in arguments)
+            {
+                if (argument.Name == "__state" && patchName == "AmmoTemplatePatch") continue;
+                var supplied = argument.Name == "__instance" && !target.IsStatic
+                    ? target.DeclaringType
+                    : targetParameters.SingleOrDefault(p => p.Name == argument.Name)?.ParameterType;
+                Assert.That(argument.ParameterType.IsAssignableFrom(supplied), Is.True,
+                    $"{patchName}.{hook.Name}({argument.Name}) expects {argument.ParameterType}, {target.Name} supplies {supplied}");
+            }
         }
     }
 
@@ -94,8 +131,8 @@ public sealed class ClientCompatibilityTests
     [TestCase("RicochetChance.png")]
     public void PluginEmbedsPngUnderIconCacheName(string name)
     {
-        using var stream = PluginAssembly.GetManifestResourceStream(name);
-        Assert.That(stream, Is.Not.Null, name);
+        using var stream = PluginAssembly.GetManifestResourceStream(name)
+            ?? throw new AssertionException($"Missing embedded icon {name}");
         byte[] header = new byte[8];
         stream.ReadExactly(header);
         Assert.That(header, Is.EqualTo(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));

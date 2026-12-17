@@ -7,11 +7,11 @@ namespace Liquidwarp.MunitionsExpert;
 
 internal class CompactCharacteristicPanelPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPrefix]
-    private static void PatchPrefix(ItemAttribute itemAttribute)
+    private static void PatchPrefix(ItemAttribute? itemAttribute)
     {
         if (itemAttribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id)
             || !IconCache.TryGet(id, out var sprite))
@@ -26,7 +26,7 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
 
 internal class AmmoTemplatePatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(AmmoTemplate).GetMethod(nameof(AmmoTemplate.GetCachedReadonlyQualities), BindingFlags.Public | BindingFlags.Instance);
 
     [PatchPrefix]
@@ -43,7 +43,7 @@ internal class AmmoTemplatePatch : ModulePatch
 
 internal class ThrowWeapPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() =>
+    protected override MethodBase? GetTargetMethod() =>
         typeof(ThrowWeap).GetConstructor([typeof(string), typeof(ThrowWeapTemplate)]);
 
     [PatchPostfix]
