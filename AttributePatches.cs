@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI;
@@ -8,13 +9,13 @@ namespace Liquidwarp.MunitionsExpert;
 internal class CompactCharacteristicPanelPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance);
+        typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance,
+            [typeof(ItemAttribute), typeof(SimpleTooltip), typeof(bool), typeof(int)]);
 
     [PatchPrefix]
     private static void PatchPrefix(ItemAttribute? itemAttribute)
     {
-        if (itemAttribute?.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id)
-            || !IconCache.TryGet(id, out var sprite))
+        if (!CompactAttribute.TryGetId(itemAttribute, out var id) || !IconCache.TryGet(id, out var sprite))
             return;
 
         // Hook the caller because the IL2CPP detour reboxes GetAttributeIcon's Enum argument.
@@ -27,7 +28,8 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
 internal class AmmoTemplatePatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(AmmoTemplate).GetMethod(nameof(AmmoTemplate.GetCachedReadonlyQualities), BindingFlags.Public | BindingFlags.Instance);
+        typeof(AmmoTemplate).GetMethod(nameof(AmmoTemplate.GetCachedReadonlyQualities), BindingFlags.Public | BindingFlags.Instance,
+            Type.EmptyTypes);
 
     [PatchPrefix]
     private static void PatchPrefix(AmmoTemplate __instance, out bool __state) =>

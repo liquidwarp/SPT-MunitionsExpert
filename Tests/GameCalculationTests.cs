@@ -21,7 +21,7 @@ public sealed class GameCalculationTests
     public void CloseGameAssembly() => _game?.Dispose();
 
     [Test]
-    public void FragmentReadoutUsesTheCapAppliedBeforeSpawningFragments()
+    public void FragmentReadoutFormatsTheInstalledExplosionCap()
     {
         const string review = "Review the count clamp in ExplosionSharedMethods.Explosion in the selected GameAssembly.dll.";
         var code = _game.GetSectionData(0x8575E5).GetReader(0, 12);
@@ -30,12 +30,13 @@ public sealed class GameCalculationTests
         int cap = code.ReadInt32();
         Assert.That(Convert.ToHexString(code.ReadBytes(5)), Is.EqualTo("3BF80F4FF8"), review);
         Assert.That(cap, Is.Positive, review);
+        Assert.That(Tooltips.FragmentsCount(cap), Does.Contain($"at most {cap} fragments"));
 
         foreach (int requested in new[] { cap - 1, cap, checked(cap + 1) })
         {
             int fired = Math.Min(requested, cap);
             string expected = requested == fired ? fired.ToString() : $"{fired} ({requested})";
-            Assert.That(AmmoStats.FragmentCount(requested), Is.EqualTo(expected), $"Template count {requested}");
+            Assert.That(AmmoStats.FragmentCount(requested, cap), Is.EqualTo(expected), $"Template count {requested}");
         }
     }
 

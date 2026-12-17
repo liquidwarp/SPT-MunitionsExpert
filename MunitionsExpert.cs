@@ -75,6 +75,12 @@ internal static class AmmoBackgroundColor
 
 internal static class CompactAttribute
 {
+    public static bool TryGetId(ItemAttribute? attribute, out EItemAttributeId id)
+    {
+        id = default;
+        return attribute?.Id is { } boxed && boxed.TryUnbox(out id);
+    }
+
     public static ItemAttribute Create(ConfigEntry<bool> setting, EItemAttributeId id, string name, Func<float> @base, Func<string> value,
         Func<string>? displayName = null, Func<string>? tooltip = null,
         EItemAttributeLabelVariations labelVariations = default, bool lessIsGood = false)
@@ -105,7 +111,7 @@ internal static class Tooltips
     public const string FragmentationChance = "Indicative value, actual chance depends on the penetrated surface.";
     public const string RicochetChance = "World surfaces only, no effect on armor. Indicative value, actual chance depends on surface and impact angle.";
     public const string BlastDamage = "Per exposed body part within the inner blast radius. Falls off with distance and cover.";
-    public const string FragmentsCount = "Indicative value, the game fires at most 30 fragments per explosion.";
+    public static string FragmentsCount(int cap) => $"Indicative value, the game fires at most {cap} fragments per explosion.";
 }
 
 internal static class AmmoTemplateExtensions
@@ -196,8 +202,8 @@ internal static class AmmoTemplateExtensions
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FragmentCount, EItemAttributeId.FragmentsCount,
             EItemAttributeId.FragmentsCount.GetName(),
             () => instance.FragmentsCount,
-            () => AmmoStats.FragmentCount(instance.FragmentsCount),
-            tooltip: () => Tooltips.FragmentsCount));
+            () => Explosives.FragmentCount(instance.FragmentsCount),
+            tooltip: () => Explosives.FragmentTooltip));
 
         foreach (ItemAttribute attribute in Explosives.CreateFragmentAttributes(instance.FragmentsCount, instance.FragmentType))
             instance.SafelyAddQualityToList(attribute);
@@ -214,7 +220,7 @@ internal static class ThrowWeapExtensions
         int fragments = instance.FragmentsCount;
         foreach (ItemAttribute attribute in instance.Attributes)
         {
-            if (attribute.Id is not { } boxed || !boxed.TryUnbox<EItemAttributeId>(out var id))
+            if (!CompactAttribute.TryGetId(attribute, out var id))
                 continue;
             if (id == EItemAttributeId.MaximumThrowDamage)
             {
@@ -222,8 +228,8 @@ internal static class ThrowWeapExtensions
             }
             else if (id == EItemAttributeId.FragmentsCount)
             {
-                attribute.StringValue = FragmentReadouts.GetOrAdd(fragments, static count => () => AmmoStats.FragmentCount(count));
-                attribute.Tooltip = (Func<string>)(() => Tooltips.FragmentsCount);
+                attribute.StringValue = FragmentReadouts.GetOrAdd(fragments, static count => () => Explosives.FragmentCount(count));
+                attribute.Tooltip = (Func<string>)(() => Explosives.FragmentTooltip);
             }
         }
 
@@ -234,6 +240,10 @@ internal static class ThrowWeapExtensions
 
 internal static class Explosives
 {
+    private static readonly int FragmentCap = ExplosionSharedMethods.MAX_FRAGMENTS;
+    public static readonly string FragmentTooltip = Tooltips.FragmentsCount(FragmentCap);
+    public static string FragmentCount(int count) => AmmoStats.FragmentCount(count, FragmentCap);
+
     public static IEnumerable<ItemAttribute> CreateFragmentAttributes(int fragmentsCount, string? fragmentType)
     {
         if (fragmentsCount <= 0 || string.IsNullOrEmpty(fragmentType)
@@ -261,7 +271,7 @@ internal static class Explosives
     public static void SetTooltip(Il2CppSystem.Collections.Generic.List<ItemAttribute> attributes, EItemAttributeId id, Func<string> tooltip)
     {
         foreach (ItemAttribute attribute in attributes)
-            if (attribute.Id is { } boxed && boxed.TryUnbox<EItemAttributeId>(out var attributeId) && attributeId == id)
+            if (CompactAttribute.TryGetId(attribute, out var attributeId) && attributeId == id)
                 attribute.Tooltip = tooltip;
     }
 }

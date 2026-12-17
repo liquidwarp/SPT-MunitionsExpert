@@ -77,11 +77,12 @@ public sealed class AmmoStatTests
         Assert.That(AmmoStats.FuseArming(0.125f, 190f), Is.EqualTo("0.125s (~24m)"));
     }
 
-    [TestCase(0, "0")]
-    [TestCase(29, "29")]
-    [TestCase(30, "30")]
-    [TestCase(31, "30 (31)")]
-    [TestCase(120, "30 (120)")]
-    public void FragmentCountShowsTemplateValueBeyondFiredCap(int count, string expected) =>
-        Assert.That(AmmoStats.FragmentCount(count), Is.EqualTo(expected));
+    [TestCase(0, 30, "0")]
+    [TestCase(29, 30, "29")]
+    [TestCase(30, 30, "30")]
+    [TestCase(31, 30, "30 (31)")]
+    [TestCase(120, 30, "30 (120)")]
+    [TestCase(120, 45, "45 (120)")]
+    public void FragmentCountShowsTemplateValueBeyondFiredCap(int count, int cap, string expected) =>
+        Assert.That(AmmoStats.FragmentCount(count, cap), Is.EqualTo(expected));
 }

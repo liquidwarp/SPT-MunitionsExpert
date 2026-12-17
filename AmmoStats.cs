@@ -35,5 +35,5 @@ internal static class AmmoStats
     public static string FuseArming(float seconds, float speed) => $"{seconds}s (~{seconds * speed:F0}m)";
 
     // EFT caps the number fired even when the template lists more.
-    public static string FragmentCount(int count) => count > 30 ? $"30 ({count})" : count.ToString();
+    public static string FragmentCount(int count, int cap) => count > cap ? $"{cap} ({count})" : count.ToString();
 }
