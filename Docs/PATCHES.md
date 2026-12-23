@@ -31,6 +31,8 @@ The three item view postfixes call the same helper, which updates the current an
 
 ## Verification
 
+Rows with the same setting, ID and optional label reuse the boxed ID and native display delegates. **Armor damage** and **Fragment armor damage** share an ID but use separate settings. With the ammunition and grenade already loaded, enable only one setting, reopen both inspection panels, then reverse the settings. Check that each row follows its own switch and that rows without a custom label still use EFT's label.
+
 The offline tests check for duplicate IDs and conflicts with the installed enum. For a runtime check, load ArmorExpert and MunitionsExpert in both orders. Use `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())` to verify that all stock entries and both sets of custom names survive. The generated managed enum only contains the stock entries.
 
 Run `./build.ps1 -Test` from the checkout root. The compatibility tests check the generated native pointer fields for all seven patch targets, hook attributes, argument types (including inherited `__instance` types), the ammo cache prefix and postfix’s shared `__state`, and the three embedded icons. Separate tests check the armor-damage percentage calculation and exercise the fragment formatter with the cap read from the installed native game code. The IL2CPP getter requires a running client. In game, inspect a grenade above the cap and compare its count and tooltip with the native limit. [Build script](../build.ps1) · [Binding and icon tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)

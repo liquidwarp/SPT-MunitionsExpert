@@ -73,6 +73,31 @@ internal static class AmmoBackgroundColor
     }
 }
 
+internal sealed class AttributeDisplay
+{
+    // Ammo and fragment armor damage share an ID but have independent visibility settings.
+    private static readonly ConcurrentDictionary<ConfigEntry<bool>, Lazy<AttributeDisplay>> Displays = new();
+
+    internal static Lazy<AttributeDisplay> For(ConfigEntry<bool> setting, EItemAttributeId id, string? label) =>
+        Displays.GetOrAdd(setting, static (entry, row) =>
+            new Lazy<AttributeDisplay>(() => new AttributeDisplay(entry, row.Id, row.Label)), (Id: id, Label: label));
+
+    internal Il2CppSystem.Enum Id { get; }
+    internal Il2CppSystem.Func<string>? Label { get; }
+    internal Il2CppSystem.Func<EItemAttributeDisplayType> DisplayType { get; }
+
+    private AttributeDisplay(ConfigEntry<bool> setting, EItemAttributeId id, string? label)
+    {
+        Id = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
+        if (label != null)
+            Label = (Func<string>)(() => label);
+        DisplayType = VisibilityFor(setting);
+    }
+
+    internal static Func<EItemAttributeDisplayType> VisibilityFor(ConfigEntry<bool> setting) => () =>
+        setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special;
+}
+
 internal static class CompactAttribute
 {
     public static bool TryGetId(ItemAttribute? attribute, out EItemAttributeId id)
@@ -82,23 +107,21 @@ internal static class CompactAttribute
     }
 
     public static ItemAttribute Create(ConfigEntry<bool> setting, EItemAttributeId id, string name, Func<float> @base, Func<string> value,
-        Func<string>? displayName = null, Func<string>? tooltip = null,
+        string? displayName = null, Func<string>? tooltip = null,
         EItemAttributeLabelVariations labelVariations = default, bool lessIsGood = false)
     {
-        var boxedId = Il2CppSystem.Enum.ToObject(Il2CppType.Of<EItemAttributeId>(), (int)id).Cast<Il2CppSystem.Enum>();
-        Func<EItemAttributeDisplayType> displayType = () =>
-            setting.Value ? EItemAttributeDisplayType.Compact : EItemAttributeDisplayType.Special;
-        var attribute = new ItemAttribute(boxedId)
+        var display = AttributeDisplay.For(setting, id, displayName).Value;
+        var attribute = new ItemAttribute(display.Id)
         {
             Name = name,
             Base = @base,
             StringValue = value,
-            DisplayType = displayType,
+            DisplayType = display.DisplayType,
             LabelVariations = labelVariations,
             LessIsGood = lessIsGood,
         };
-        if (displayName != null)
-            attribute.DisplayNameFunc = displayName;
+        if (display.Label is not null)
+            attribute.DisplayNameFunc = display.Label;
         if (tooltip != null)
             attribute.Tooltip = tooltip;
         return attribute;
@@ -122,7 +145,7 @@ internal static class AmmoTemplateExtensions
             nameof(AmmoAttributeIds.ArmorDamage),
             () => instance.ArmorDamage,
             () => AmmoStats.ArmorDamage(instance.ArmorDamage),
-            displayName: () => "Armor damage",
+            displayName: "Armor damage",
             tooltip: () => Tooltips.ArmorDamage));
 
         if (instance.DurabilityBurnModificator > 0f)
@@ -145,14 +168,14 @@ internal static class AmmoTemplateExtensions
             nameof(AmmoAttributeIds.FragmentationChance),
             () => instance.FragmentationChance,
             () => AmmoStats.Chance(instance.FragmentationChance),
-            displayName: () => "Fragmentation chance",
+            displayName: "Fragmentation chance",
             tooltip: () => Tooltips.FragmentationChance));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.RicochetChance, AmmoAttributeIds.RicochetChance,
             nameof(AmmoAttributeIds.RicochetChance),
             () => instance.RicochetChance,
             () => AmmoStats.Chance(instance.RicochetChance),
-            displayName: () => "Ricochet chance",
+            displayName: "Ricochet chance",
             tooltip: () => Tooltips.RicochetChance));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.MisfireChance, EItemAttributeId.MalfMisfireChance,
@@ -184,7 +207,7 @@ internal static class AmmoTemplateExtensions
             "BlastDamage",
             () => instance.ExplosionStrength,
             () => instance.ExplosionStrength.ToString(),
-            displayName: () => "Blast damage",
+            displayName: "Blast damage",
             tooltip: () => Tooltips.BlastDamage));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.ExplosionRadius, EItemAttributeId.ExplosionDistance,
@@ -197,7 +220,7 @@ internal static class AmmoTemplateExtensions
                 "FuzeArmTime",
                 () => instance.FuzeArmTimeSec,
                 () => AmmoStats.FuseArming(instance.FuzeArmTimeSec, instance.InitialSpeed),
-                displayName: () => "Fuse arming"));
+                displayName: "Fuse arming"));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FragmentCount, EItemAttributeId.FragmentsCount,
             EItemAttributeId.FragmentsCount.GetName(),
@@ -254,17 +277,17 @@ internal static class Explosives
         yield return CompactAttribute.Create(Settings.Current.FragmentDamage, EItemAttributeId.MaxAmmoDamage, "FragmentDamage",
             () => fragment.Damage,
             () => fragment.Damage.ToString(),
-            displayName: () => "Fragment damage");
+            displayName: "Fragment damage");
 
         yield return CompactAttribute.Create(Settings.Current.FragmentPenetration, EItemAttributeId.AmmoPenetrationPower, "FragmentPenetrationPower",
             () => fragment.PenetrationPower,
             () => fragment.PenetrationPower.ToString(),
-            displayName: () => "Fragment penetration");
+            displayName: "Fragment penetration");
 
         yield return CompactAttribute.Create(Settings.Current.FragmentArmorDamage, AmmoAttributeIds.ArmorDamage, "FragmentArmorDamage",
             () => fragment.ArmorDamage,
             () => AmmoStats.ArmorDamage(fragment.ArmorDamage),
-            displayName: () => "Fragment armor damage",
+            displayName: "Fragment armor damage",
             tooltip: () => Tooltips.ArmorDamage);
     }
 

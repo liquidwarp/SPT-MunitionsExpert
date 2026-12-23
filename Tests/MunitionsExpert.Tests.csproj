@@ -9,6 +9,9 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\MunitionsExpert.csproj" />
+        <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\interop\Assembly-CSharp.dll" Private="false" />
+        <Reference Include="$(SPTPath)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\core\Il2CppInterop.Common.dll" Private="false" />
         <RuntimeHostConfigurationOption Include="SPTPath" Value="$(SPTPath)" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using BepInEx.Configuration;
+using EFT.InventoryLogic;
 using Il2CppInterop.Common;
 using Il2CppInterop.Common.Attributes;
 using NUnit.Framework;
@@ -41,6 +43,29 @@ public sealed class ClientCompatibilityTests
             .SelectMany(t => t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
         Assert.That(captures.Where(field => item.IsAssignableFrom(field.FieldType)), Is.Empty,
             "The native grenade owns its callbacks. Capturing the item keeps both alive.");
+    }
+
+    [Test]
+    public void ArmorDamageDisplaysShareAnIdButFollowIndependentSettings()
+    {
+        var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
+            { SaveOnConfigSet = false };
+        var ammo = config.Bind("Inspect Stats", "Armor damage", true, "");
+        var fragment = config.Bind("Inspect Stats", "Fragment armor damage", false, "");
+        var ammoDisplay = AttributeDisplay.For(ammo, AmmoAttributeIds.ArmorDamage, "Armor damage");
+        var fragmentDisplay = AttributeDisplay.For(fragment, AmmoAttributeIds.ArmorDamage, "Fragment armor damage");
+        Assert.That(fragmentDisplay, Is.Not.SameAs(ammoDisplay));
+        var ammoVisibility = AttributeDisplay.VisibilityFor(ammo);
+        var fragmentVisibility = AttributeDisplay.VisibilityFor(fragment);
+        Assert.That(ammoVisibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
+        Assert.That(fragmentVisibility(), Is.EqualTo(EItemAttributeDisplayType.Special));
+
+        ammo.Value = false;
+        fragment.Value = true;
+        Assert.That(AttributeDisplay.For(ammo, AmmoAttributeIds.ArmorDamage, "Armor damage"), Is.SameAs(ammoDisplay));
+        Assert.That(AttributeDisplay.For(fragment, AmmoAttributeIds.ArmorDamage, "Fragment armor damage"), Is.SameAs(fragmentDisplay));
+        Assert.That(ammoVisibility(), Is.EqualTo(EItemAttributeDisplayType.Special));
+        Assert.That(fragmentVisibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
     }
 
     [Test]
