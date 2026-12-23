@@ -8,17 +8,7 @@ using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
 
-// Each native implementation sets its own base color when the view binds an item.
-internal sealed class ItemViewPatch : ModulePatch
-{
-    protected override MethodBase? GetTargetMethod() =>
-        typeof(ItemView).GetMethod(nameof(ItemView.UpdateStaticInfo),
-            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, Type.EmptyTypes);
-
-    [PatchPostfix]
-    private static void PatchPostfix(ItemView __instance) => AmmoBackgroundColor.Apply(__instance);
-}
-
+// GridItemView inlines the base color assignment. Each selectable slot overrides it.
 internal sealed class GridItemViewPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>

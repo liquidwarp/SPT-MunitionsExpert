@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Il2CppInterop.Common;
+using Il2CppInterop.Common.Attributes;
 using NUnit.Framework;
 
 namespace Liquidwarp.MunitionsExpert.Tests;
@@ -65,7 +66,6 @@ public sealed class ClientCompatibilityTests
         "System.String", "EFT.InventoryLogic.ThrowWeapTemplate")]
     [TestCase("EntityIconPatch", "EFT.HandBook.EntityIcon", "Show",
         "EFT.InventoryLogic.Item")]
-    [TestCase("ItemViewPatch", "EFT.UI.DragAndDrop.ItemView", "UpdateStaticInfo")]
     [TestCase("GridItemViewPatch", "EFT.UI.DragAndDrop.GridItemView", "UpdateStaticInfo")]
     [TestCase("SelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.SelectableSlotItemView", "UpdateStaticInfo")]
     [TestCase("TextOnlySelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.TextOnlySelectableSlotItemView", "UpdateStaticInfo")]
@@ -83,6 +83,8 @@ public sealed class ClientCompatibilityTests
             $"{patchName} must bind to a generated IL2CPP method with a native pointer field");
         Assert.That(target.DeclaringType?.FullName, Is.EqualTo(declaringType));
         Assert.That(target.Name, Is.EqualTo(methodName));
+        Assert.That(target.GetCustomAttribute<InlinedIntoAttribute>()?.Count ?? 0, Is.Zero,
+            $"Check native callers that bypass {patchName}.");
         var targetParameters = target.GetParameters();
         Assert.That(targetParameters.Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
         if (target is MethodInfo method)

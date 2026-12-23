@@ -1,6 +1,6 @@
 # Harmony patch inventory
 
-MunitionsExpert patches **8 EFT client targets** on SPT 5.0 BE `64eb88e` (EFT 48982). Reading boxed attribute IDs requires `TryUnbox<EItemAttributeId>`, available in Il2CppInterop 1.6.25. BE `c8ab681` ships 1.6.19 and lacks this method. SPT’s `PatchManager` discovers and enables all eight `ModulePatch` classes. Each item view patch resolves the implementation declared on that view. A method with both a prefix and a postfix counts once. [Client registration](../Plugin.cs)
+MunitionsExpert patches **7 EFT client targets** on SPT 5.0 BE `64eb88e` (EFT 48982). Reading boxed attribute IDs requires `TryUnbox<EItemAttributeId>`, available in Il2CppInterop 1.6.25. BE `c8ab681` ships 1.6.19 and lacks this method. SPT’s `PatchManager` discovers and enables all seven `ModulePatch` classes. Each item view patch resolves the implementation declared on that view. A method with both a prefix and a postfix counts once. [Client registration](../Plugin.cs)
 
 Before enabling patches, MunitionsExpert registers its three [custom attribute IDs](../MunitionsExpert.cs) on IL2CPP’s `EItemAttributeId` with the prefix `MunitionsExpert_`. For example, `MunitionsExpert_ArmorDamage` maps to `-7703`. Inspection labels and embedded icon names stay unchanged.
 
@@ -16,15 +16,14 @@ Explosive rounds and throwables both gain fragment damage, penetration and armor
 
 ## Ammunition background colors
 
-On EFT build 48982, Il2CppInterop warns that `ItemView.UpdateStaticInfo()` is inlined into `GridItemView.UpdateStaticInfo()`. Grid refreshes therefore bypass the base postfix. MunitionsExpert patches the grid override directly, so stash tiles still receive their ammo color. The base postfix covers views that use the inherited implementation. [Patch targets](../BackgroundColorPatches.cs)
+On EFT build 48982, `GridItemView.UpdateStaticInfo()` inlines the base color assignment. MunitionsExpert patches the grid override directly. Stock EFT does not allow loose ammunition in quick slots, so those views need no color hook. [Patch targets](../BackgroundColorPatches.cs)
 
 **Background Colors** is enabled by default. Ammo with zero or negative penetration keeps its stock color. For positive penetration, the mod selects the highest armor class whose resistance the round meets, falling back to **Unarmored**. Classes 6 and above share **Class 6+**. The numbers in the setting descriptions assume stock resistances. The calculation uses the current game configuration. [Class selection](../AmmoStats.cs) · [Settings](../Settings.cs) · [Boundary tests](../Tests/AmmoStatTests.cs)
 
-Each of the four item views writes its own base color during binding. Their postfixes call the same helper, which updates the current and original background colors, initializes the animator with that color, then calls EFT’s `UpdateColor()` to apply the current highlight state. [Color application](../MunitionsExpert.cs)
+The three item view postfixes call the same helper, which updates the current and original background colors, initializes the animator with that color, then calls EFT’s `UpdateColor()` to apply the current highlight state. [Color application](../MunitionsExpert.cs)
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
-| `ItemViewPatch` | `ItemView.UpdateStaticInfo()` | Postfix | Applies the ammo color to views using the base item binding. [Source](../BackgroundColorPatches.cs) |
 | `GridItemViewPatch` | `GridItemView.UpdateStaticInfo()` | Postfix | Reapplies the color when an inventory grid cell binds or refreshes its item. [Source](../BackgroundColorPatches.cs) |
 | `SelectableSlotItemViewPatch` | `SelectableSlotItemView.UpdateStaticInfo()` | Postfix | Colors the selectable slot after its override assigns the slot background. [Source](../BackgroundColorPatches.cs) |
 | `TextOnlySelectableSlotItemViewPatch` | `TextOnlySelectableSlotItemView.UpdateStaticInfo()` | Postfix | Colors the text-only slot after its own binding override. [Source](../BackgroundColorPatches.cs) |
@@ -34,6 +33,6 @@ Each of the four item views writes its own base color during binding. Their post
 
 The offline tests check for duplicate IDs and conflicts with the installed enum. For a runtime check, load ArmorExpert and MunitionsExpert in both orders. Use `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())` to verify that all stock entries and both sets of custom names survive. The generated managed enum only contains the stock entries.
 
-Run `./build.ps1 -Test` from the checkout root. The compatibility tests check the generated native pointer fields for all eight patch targets, hook attributes, argument types (including inherited `__instance` types), the ammo cache prefix and postfix’s shared `__state`, and the three embedded icons. Separate tests check the armor-damage percentage calculation and exercise the fragment formatter with the cap read from the installed native game code. The IL2CPP getter requires a running client. In game, inspect a grenade above the cap and compare its count and tooltip with the native limit. [Build script](../build.ps1) · [Binding and icon tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)
+Run `./build.ps1 -Test` from the checkout root. The compatibility tests check the generated native pointer fields for all seven patch targets, hook attributes, argument types (including inherited `__instance` types), the ammo cache prefix and postfix’s shared `__state`, and the three embedded icons. Separate tests check the armor-damage percentage calculation and exercise the fragment formatter with the cap read from the installed native game code. The IL2CPP getter requires a running client. In game, inspect a grenade above the cap and compare its count and tooltip with the native limit. [Build script](../build.ps1) · [Binding and icon tests](../Tests/ClientCompatibilityTests.cs) · [Native calculation tests](../Tests/GameCalculationTests.cs)
 
 Grenades own their native inspection attributes. A managed callback that captures the grenade keeps its native owner alive. Grenades with the same fragment count share a callback that captures only that count. The offline tests inspect the compiled callbacks for item references. [Throwable attributes](../MunitionsExpert.cs)
