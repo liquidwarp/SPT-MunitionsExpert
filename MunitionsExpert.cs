@@ -261,7 +261,7 @@ internal static class ThrowWeapExtensions
     }
 }
 
-internal static class Explosives
+internal static partial class Explosives
 {
     private static readonly int FragmentCap = ExplosionSharedMethods.MAX_FRAGMENTS;
     public static readonly string FragmentTooltip = Tooltips.FragmentsCount(FragmentCap);
@@ -272,23 +272,9 @@ internal static class Explosives
         if (fragmentsCount <= 0 || string.IsNullOrEmpty(fragmentType)
             || !Singleton<ItemFactory>.Instance.ItemTemplates.TryGetValue(fragmentType, out ItemTemplate template)
             || template is not AmmoTemplate fragment)
-            yield break;
+            return [];
 
-        yield return CompactAttribute.Create(Settings.Current.FragmentDamage, EItemAttributeId.MaxAmmoDamage, "FragmentDamage",
-            () => fragment.Damage,
-            () => fragment.Damage.ToString(),
-            displayName: "Fragment damage");
-
-        yield return CompactAttribute.Create(Settings.Current.FragmentPenetration, EItemAttributeId.AmmoPenetrationPower, "FragmentPenetrationPower",
-            () => fragment.PenetrationPower,
-            () => fragment.PenetrationPower.ToString(),
-            displayName: "Fragment penetration");
-
-        yield return CompactAttribute.Create(Settings.Current.FragmentArmorDamage, AmmoAttributeIds.ArmorDamage, "FragmentArmorDamage",
-            () => fragment.ArmorDamage,
-            () => AmmoStats.ArmorDamage(fragment.ArmorDamage),
-            displayName: "Fragment armor damage",
-            tooltip: () => Tooltips.ArmorDamage);
+        return CreateFragmentRows(fragment);
     }
 
     public static void SetTooltip(Il2CppSystem.Collections.Generic.List<ItemAttribute> attributes, EItemAttributeId id, Func<string> tooltip)
