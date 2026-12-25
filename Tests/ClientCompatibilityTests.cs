@@ -87,6 +87,7 @@ public sealed class ClientCompatibilityTests
     [TestCase("CompactCharacteristicPanelPatch", "EFT.UI.CompactCharacteristicPanel", "Show",
         "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
     [TestCase("AmmoTemplatePatch", "EFT.InventoryLogic.AmmoTemplate", "GetCachedReadonlyQualities")]
+    [TestCase("AmmoBoxInspectPatch", "EFT.UI.ItemSpecificationPanel", "RecreateAttributeBars")]
     [TestCase("ThrowWeapPatch", "EFT.InventoryLogic.ThrowWeap", ".ctor",
         "System.String", "EFT.InventoryLogic.ThrowWeapTemplate")]
     [TestCase("EntityIconPatch", "EFT.HandBook.EntityIcon", "Show",
@@ -125,7 +126,7 @@ public sealed class ClientCompatibilityTests
         string[] expectedHooks = patchName switch
         {
             "AmmoTemplatePatch" => ["PatchPrefix", "PatchPostfix"],
-            "CompactCharacteristicPanelPatch" => ["PatchPrefix"],
+            "CompactCharacteristicPanelPatch" or "AmmoBoxInspectPatch" => ["PatchPrefix"],
             _ => ["PatchPostfix"]
         };
         Assert.That(hooks.Select(h => h.Name), Is.EquivalentTo(expectedHooks));

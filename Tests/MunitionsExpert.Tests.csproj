@@ -9,7 +9,9 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\MunitionsExpert.csproj" />
+        <Compile Include="..\AmmoBoxExtensions.cs" />
         <Compile Include="..\FragmentRows.cs" />
+        <Reference Include="$(SPTPath)\BepInEx\interop\Comfort.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\core\BepInEx.Core.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\interop\Assembly-CSharp.dll" Private="false" />
         <Reference Include="$(SPTPath)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />

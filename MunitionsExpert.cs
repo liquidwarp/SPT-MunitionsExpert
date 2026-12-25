@@ -66,9 +66,18 @@ internal static class AmmoBackgroundColor
     public static bool TryGet(Item? item, out Color color)
     {
         color = default;
-        if (!Settings.Current.ColorizeBackgrounds.Value || item is not Ammo ammo || ammo.PenetrationPower <= 0)
+        if (!Settings.Current.ColorizeBackgrounds.Value)
             return false;
-        color = Settings.Current.GetArmorClassColor(ammo.AmmoTemplate.GetPenetrationArmorClass());
+
+        var template = item switch
+        {
+            Ammo ammo => ammo.AmmoTemplate,
+            AmmoBox box => box.GetCartridgeTemplate(),
+            _ => null
+        };
+        if (template == null || template.PenetrationPower <= 0)
+            return false;
+        color = Settings.Current.GetArmorClassColor(template.GetPenetrationArmorClass());
         return true;
     }
 }

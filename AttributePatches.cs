@@ -43,6 +43,19 @@ internal class AmmoTemplatePatch : ModulePatch
     }
 }
 
+internal sealed class AmmoBoxInspectPatch : ModulePatch
+{
+    protected override MethodBase? GetTargetMethod() =>
+        typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.RecreateAttributeBars), Type.EmptyTypes);
+
+    [PatchPrefix]
+    private static void PatchPrefix(ItemSpecificationPanel __instance)
+    {
+        if (__instance._item is AmmoBox box)
+            box.AddAmmoAttributes();
+    }
+}
+
 internal class ThrowWeapPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
