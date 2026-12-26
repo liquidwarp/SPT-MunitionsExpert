@@ -5,7 +5,6 @@ using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using Il2CppInterop.Runtime;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -19,12 +18,27 @@ internal static class AmmoAttributeIds
     public const EItemAttributeId ArmorDamage = (EItemAttributeId)(-7703);
     public const EItemAttributeId FragmentationChance = (EItemAttributeId)(-7702);
     public const EItemAttributeId RicochetChance = (EItemAttributeId)(-7701);
+    public const EItemAttributeId FragmentDamage = (EItemAttributeId)(-7704);
+    public const EItemAttributeId FragmentPenetration = (EItemAttributeId)(-7705);
+    public const EItemAttributeId FragmentArmorDamage = (EItemAttributeId)(-7706);
 
     internal static Dictionary<string, object> GetEnumValues() => new()
     {
         ["MunitionsExpert_ArmorDamage"] = (int)ArmorDamage,
         ["MunitionsExpert_FragmentationChance"] = (int)FragmentationChance,
         ["MunitionsExpert_RicochetChance"] = (int)RicochetChance,
+        ["MunitionsExpert_FragmentDamage"] = (int)FragmentDamage,
+        ["MunitionsExpert_FragmentPenetration"] = (int)FragmentPenetration,
+        ["MunitionsExpert_FragmentArmorDamage"] = (int)FragmentArmorDamage,
+    };
+
+    internal static EItemAttributeId GetIconId(EItemAttributeId id) => id switch
+    {
+        FragmentDamage => EItemAttributeId.MaxAmmoDamage,
+        FragmentPenetration => EItemAttributeId.AmmoPenetrationPower,
+        FragmentArmorDamage => ArmorDamage,
+        ArmorDamage or FragmentationChance or RicochetChance => id,
+        _ => EItemAttributeId.Undefined
     };
 }
 
@@ -84,12 +98,22 @@ internal static class AmmoBackgroundColor
 
 internal sealed class AttributeDisplay
 {
-    // Ammo and fragment armor damage share an ID but have independent visibility settings.
-    private static readonly ConcurrentDictionary<ConfigEntry<bool>, Lazy<AttributeDisplay>> Displays = new();
+    // Only inspection and comparison on the Unity thread create these displays.
+    private static readonly Dictionary<ConfigEntry<bool>, AttributeDisplay> Displays = new();
 
-    internal static Lazy<AttributeDisplay> For(ConfigEntry<bool> setting, EItemAttributeId id, string? label) =>
-        Displays.GetOrAdd(setting, static (entry, row) =>
-            new Lazy<AttributeDisplay>(() => new AttributeDisplay(entry, row.Id, row.Label)), (Id: id, Label: label));
+    internal static AttributeDisplay For(ConfigEntry<bool> setting, EItemAttributeId id, string? label)
+    {
+        if (!Displays.TryGetValue(setting, out var display))
+        {
+            display = new AttributeDisplay(setting, id, label);
+            Displays.Add(setting, display);
+        }
+        return display;
+    }
+
+    // The cache retains these native delegates for the lifetime of the settings.
+    private static readonly HashSet<IntPtr> DisplayPointers = new();
+    internal static bool Owns(IntPtr display) => DisplayPointers.Contains(display);
 
     internal Il2CppSystem.Enum Id { get; }
     internal Il2CppSystem.Func<string>? Label { get; }
@@ -101,6 +125,7 @@ internal sealed class AttributeDisplay
         if (label != null)
             Label = (Func<string>)(() => label);
         DisplayType = VisibilityFor(setting);
+        DisplayPointers.Add(DisplayType.Pointer);
     }
 
     internal static Func<EItemAttributeDisplayType> VisibilityFor(ConfigEntry<bool> setting) => () =>
@@ -119,7 +144,7 @@ internal static class CompactAttribute
         string? displayName = null, Func<string>? tooltip = null,
         EItemAttributeLabelVariations labelVariations = default, bool lessIsGood = false)
     {
-        var display = AttributeDisplay.For(setting, id, displayName).Value;
+        var display = AttributeDisplay.For(setting, id, displayName);
         var attribute = new ItemAttribute(display.Id)
         {
             Name = name,
@@ -209,9 +234,6 @@ internal static class AmmoTemplateExtensions
 
     private static void AddExplosiveAttributes(this AmmoTemplate instance)
     {
-        Explosives.SetTooltip(instance._cachedQualities, EItemAttributeId.MaxAmmoDamage,
-            () => "Direct hit only, the explosion damage is separate.");
-
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.BlastDamage, EItemAttributeId.MaximumThrowDamage,
             "BlastDamage",
             () => instance.ExplosionStrength,
@@ -245,7 +267,18 @@ internal static class AmmoTemplateExtensions
 internal static class ThrowWeapExtensions
 {
     // The native grenade owns the delegate. Share the readout by template count so it never captures the item.
-    private static readonly ConcurrentDictionary<int, Func<string>> FragmentReadouts = new();
+    private static readonly Dictionary<int, Func<string>> FragmentReadouts = new();
+
+    private static Func<string> FragmentReadout(int count)
+    {
+        if (!FragmentReadouts.TryGetValue(count, out var readout))
+        {
+            int capturedCount = count;
+            readout = () => Explosives.FragmentCount(capturedCount);
+            FragmentReadouts.Add(count, readout);
+        }
+        return readout;
+    }
 
     public static void AddExtraAttributes(this ThrowWeap instance)
     {
@@ -260,7 +293,7 @@ internal static class ThrowWeapExtensions
             }
             else if (id == EItemAttributeId.FragmentsCount)
             {
-                attribute.StringValue = FragmentReadouts.GetOrAdd(fragments, static count => () => Explosives.FragmentCount(count));
+                attribute.StringValue = FragmentReadout(fragments);
                 attribute.Tooltip = (Func<string>)(() => Explosives.FragmentTooltip);
             }
         }
@@ -284,12 +317,5 @@ internal static partial class Explosives
             return [];
 
         return CreateFragmentRows(fragment);
-    }
-
-    public static void SetTooltip(Il2CppSystem.Collections.Generic.List<ItemAttribute> attributes, EItemAttributeId id, Func<string> tooltip)
-    {
-        foreach (ItemAttribute attribute in attributes)
-            if (CompactAttribute.TryGetId(attribute, out var attributeId) && attributeId == id)
-                attribute.Tooltip = tooltip;
     }
 }

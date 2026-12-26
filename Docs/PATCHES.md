@@ -1,19 +1,19 @@
 # Harmony patch inventory
 
-[MunitionsExpert](../Plugin.cs) registers three [custom attribute IDs](../MunitionsExpert.cs) on IL2CPP’s `EItemAttributeId`, then patches **8 client targets** on EFT 48982. The names use the `MunitionsExpert_` prefix, for example `MunitionsExpert_ArmorDamage` (`-7703`).
+[MunitionsExpert](../Plugin.cs) registers six [custom attribute IDs](../MunitionsExpert.cs) on IL2CPP’s `EItemAttributeId`, then patches **8 client targets** on EFT 48982. The names use the `MunitionsExpert_` prefix, for example `MunitionsExpert_ArmorDamage` (`-7703`).
 
 ## Ammunition and throwable inspection
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
-| `AmmoTemplatePatch` | `AmmoTemplate.GetCachedReadonlyQualities()` | Prefix + postfix | Records whether the cache was uninitialized (`_cachedQualities == null`) on entry. When EFT first builds it, adds the ammo attributes, including applicable wear, heat, malfunction and explosive readouts. [Patch](../AttributePatches.cs) · [Attribute definitions](../MunitionsExpert.cs) |
-| `AmmoBoxInspectPatch` | `ItemSpecificationPanel.RecreateAttributeBars()` | Prefix | Adds the round’s cached inspection rows before EFT filters them for display. Preserves existing box rows and skips rows already added on a previous inspection. [Patch](../AttributePatches.cs) · [Box lookup](../AmmoBoxExtensions.cs) |
-| `ThrowWeapPatch` | `ThrowWeap(string, ThrowWeapTemplate)` | Constructor postfix | Updates the blast-damage tooltip and fragment-count readout on existing throwable attributes even when **Blast damage** and **Fragment count** are off. Those switches control the added rows on explosive rounds. [Patch](../AttributePatches.cs) · [Throwable attributes](../MunitionsExpert.cs) |
-| `CompactCharacteristicPanelPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Reads the boxed ID with `TryUnbox` and supplies missing icons for armor damage, fragmentation chance and ricochet chance. [Patch](../AttributePatches.cs) · [Icon cache](../MunitionsExpert.cs) |
+| `MunitionsInspectPatch` | `ItemSpecificationPanel.RecreateAttributeBars()` | Prefix | Prepares the inspected round, ammo box or grenade before EFT filters its rows. [Patch](../AttributePatches.cs) · [Row preparation](../AmmoAttributes.cs) |
+| `MunitionsComparePatch` | `ItemSpecificationPanel.SyncCompareAttributes(Item)` | Prefix | Prepares the comparison item before EFT matches its attributes. [Patch](../AttributePatches.cs) |
+| `MunitionsCharacteristicsPatch` | `CharacteristicsPanel.Show(Item, Item)` | Prefix | Prepares both items in the separate characteristics panel. [Patch](../AttributePatches.cs) |
+| `MunitionsIconPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Supplies missing icons for the six custom stats. Fragment rows reuse the corresponding direct-hit sprites. [Patch](../AttributePatches.cs) · [Icon mapping](../MunitionsExpert.cs) |
 
 Explosive rounds and throwables both gain fragment damage, penetration and armor damage when the fragment count is positive and the fragment type resolves to an ammo template. Each stat has its own switch under **Inspect Stats**. [Explosives](../MunitionsExpert.cs) reads `ExplosionSharedMethods.MAX_FRAGMENTS` once for both readouts, their tooltips and the setting description. A count of `30 (120)` means EFT caps the 120 fragments requested by the template at 30. [Readout calculations](../AmmoStats.cs) · [Settings](../Settings.cs)
 
-Ammo packs and boxes must have one slot filter with a single allowed ID. Loaded boxes use `StackSlot.Last`. Each inspection calls `GetCachedReadonlyQualities()` even when the cache is warm so other mods can adjust the returned rows. Only empty previews need to look up the filter ID in the template database. Both paths use the same per-round stats, tooltips, background color and settings as loose ammo.
+[Cartridge lookup](../AmmoBoxExtensions.cs) requires one slot filter with a single allowed ID. Loaded boxes use `StackSlot.Last`. Each inspection calls `GetCachedReadonlyQualities()` even when the cache is warm so other mods can adjust the returned rows. Only empty previews need to look up the filter ID in the template database. Both paths use the same per-round stats, tooltips, background color and settings as loose ammo.
 
 ## Ammunition background colors
 
@@ -32,14 +32,30 @@ The three item view postfixes call the same helper, which updates the current an
 
 ## Row lifetime
 
-Rows with the same setting, ID and optional label share the boxed ID and display delegates. **Armor damage** and **Fragment armor damage** use one ID with independent settings.
+EFT can populate many template caches while loading the menu. The mod waits for inspection or comparison to add wear, heat, malfunction and other [ammo readouts](../MunitionsExpert.cs). Loose rounds normally share the template’s native list. A round with its own list keeps its stock rows and receives the added stats as a group.
 
-Grenades own their inspection rows. Grenades with the same fragment count share a callback capturing only that count. Explosive rounds and grenades using the same fragment template share its damage, penetration and armor damage callbacks. [Row factory](../FragmentRows.cs) · [Throwable attributes](../MunitionsExpert.cs)
+Boxes request the current list on every inspection. The [row merge](../AmmoAttributes.cs) keeps existing rows in order and appends new ones, whether the getter returns the template cache or a separate filtered list. EFT can rebuild a cache with new objects. Its nine built-in ammo stats are matched by ID and stock name. For clones of other rows, the merge checks the native boxed ID and the display, base value and text callbacks copied by `ItemAttribute.Clone()`.
+
+EFT omits the tooltip when cloning an attribute. For explosive rounds and boxes, inspection sets the direct-hit explanation on the displayed damage row after merging. The fragment damage row has a separate ID.
+
+The [inspection code](../AmmoAttributes.cs) treats any one of the mod’s shared display callbacks as evidence that the group is present. This survives managed wrapper replacement and leaves individual rows alone on refresh. EFT can skip zero-valued stats. If it skips the entire group, a later inspection can retry. The mod keeps no list of inspected items or templates.
+
+The Unity UI thread creates one display per setting on first use. Rows reuse its boxed ID and display delegates. [Fragment rows](../FragmentRows.cs) have separate IDs so EFT can distinguish them from direct hits during comparison.
+
+| Registered name | ID | Icon source |
+| --- | ---: | --- |
+| `MunitionsExpert_FragmentDamage` | -7704 | `MaxAmmoDamage` |
+| `MunitionsExpert_FragmentPenetration` | -7705 | `AmmoPenetrationPower` |
+| `MunitionsExpert_FragmentArmorDamage` | -7706 | `MunitionsExpert_ArmorDamage` |
+
+Grenades own their inspection rows. Inspection also updates the existing blast tooltip and fragment count even when **Blast damage** and **Fragment count** are off. Those switches control the added rows on explosive rounds. Grenades with the same fragment count share a callback capturing only that count. Explosive rounds and grenades using the same fragment template share its damage, penetration and armor damage callbacks. [Row factory](../FragmentRows.cs) · [Throwable attributes](../MunitionsExpert.cs)
 
 ## Verification
 
-Run `./build.ps1 -Test` for [binding and icons](../Tests/ClientCompatibilityTests.cs), ID conflicts, [native calculations](../Tests/GameCalculationTests.cs), [box contents and repeated inspection](../Tests/AmmoBoxTests.cs) and [fragment callback sharing](../Tests/FragmentRowTests.cs).
+Run `./build.ps1 -Test` for [patch discovery, binding and icons](../Tests/ClientCompatibilityTests.cs), ID conflicts, [native calculations](../Tests/GameCalculationTests.cs), [cloned rows, rebuilt caches, late stock rows and explosive tooltips](../Tests/AmmoBoxTests.cs) and [fragment callback sharing](../Tests/FragmentRowTests.cs). The tests compare SPT’s discovered patches with the eight expected UI targets and verify hook attributes, signatures, native pointers and inlining metadata.
 
 1. Compare a loaded box, its handbook preview and a loose round. Toggle a stat and reopen inspection. Each enabled row should appear once.
-2. With ammo and a grenade already loaded, enable only one armor damage setting, then reverse them. Verify each row follows its own switch and keeps EFT’s label unless overridden. Inspect a grenade above the native fragment cap and check the count and tooltip.
+2. Inspect a fragmentation grenade before inspecting ammo. Check all three fragment icons, then compare two explosive ammo types. Verify direct-hit and fragment values line up separately. Toggle the two armor damage settings independently and check the count and tooltip on a grenade above the native fragment cap.
 3. Load ArmorExpert and MunitionsExpert in both orders. Check stock and custom names with `Il2CppSystem.Enum.GetNames(Il2CppType.Of<EItemAttributeId>())`. The managed enum contains only stock entries.
+4. Compare two ammo types before opening either separately. Check both columns and repeat with a box and an explosive round. Reopen the same items and check for duplicate rows.
+5. With HitchScope retention enabled, compare the first menu snapshots from matched launches. Check MunitionsExpert delegate counts before inspection and after returning to the menu from repeated inspections of the same ammo types. Other mods can open a characteristics panel during startup.

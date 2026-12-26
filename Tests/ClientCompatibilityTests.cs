@@ -35,15 +35,13 @@ public sealed class ClientCompatibilityTests
     }
 
     [Test]
-    public void ArmorDamageDisplaysShareAnIdButFollowIndependentSettings()
+    public void ArmorDamageDisplaysHaveIndependentIdsAndSettings()
     {
         var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
             { SaveOnConfigSet = false };
         var ammo = config.Bind("Inspect Stats", "Armor damage", true, "");
         var fragment = config.Bind("Inspect Stats", "Fragment armor damage", false, "");
-        var ammoDisplay = AttributeDisplay.For(ammo, AmmoAttributeIds.ArmorDamage, "Armor damage");
-        var fragmentDisplay = AttributeDisplay.For(fragment, AmmoAttributeIds.ArmorDamage, "Fragment armor damage");
-        Assert.That(fragmentDisplay, Is.Not.SameAs(ammoDisplay));
+        Assert.That(AmmoAttributeIds.FragmentArmorDamage, Is.Not.EqualTo(AmmoAttributeIds.ArmorDamage));
         var ammoVisibility = AttributeDisplay.VisibilityFor(ammo);
         var fragmentVisibility = AttributeDisplay.VisibilityFor(fragment);
         Assert.That(ammoVisibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
@@ -51,10 +49,20 @@ public sealed class ClientCompatibilityTests
 
         ammo.Value = false;
         fragment.Value = true;
-        Assert.That(AttributeDisplay.For(ammo, AmmoAttributeIds.ArmorDamage, "Armor damage"), Is.SameAs(ammoDisplay));
-        Assert.That(AttributeDisplay.For(fragment, AmmoAttributeIds.ArmorDamage, "Fragment armor damage"), Is.SameAs(fragmentDisplay));
         Assert.That(ammoVisibility(), Is.EqualTo(EItemAttributeDisplayType.Special));
         Assert.That(fragmentVisibility(), Is.EqualTo(EItemAttributeDisplayType.Compact));
+    }
+
+    [Test]
+    public void FragmentIdsReuseDirectHitIconsWithoutChangingStockIds()
+    {
+        Assert.That(AmmoAttributeIds.GetIconId(AmmoAttributeIds.FragmentDamage), Is.EqualTo(EItemAttributeId.MaxAmmoDamage));
+        Assert.That(AmmoAttributeIds.GetIconId(AmmoAttributeIds.FragmentPenetration), Is.EqualTo(EItemAttributeId.AmmoPenetrationPower));
+        Assert.That(AmmoAttributeIds.GetIconId(AmmoAttributeIds.FragmentArmorDamage), Is.EqualTo(AmmoAttributeIds.ArmorDamage));
+        Assert.That(AmmoAttributeIds.GetIconId(EItemAttributeId.MaxAmmoDamage), Is.EqualTo(EItemAttributeId.Undefined));
+        Assert.That(AmmoAttributeIds.GetIconId(EItemAttributeId.AmmoPenetrationPower), Is.EqualTo(EItemAttributeId.Undefined));
+        foreach (var id in new[] { AmmoAttributeIds.ArmorDamage, AmmoAttributeIds.FragmentationChance, AmmoAttributeIds.RicochetChance })
+            Assert.That(AmmoAttributeIds.GetIconId(id), Is.EqualTo(id));
     }
 
     [Test]
@@ -63,6 +71,7 @@ public sealed class ClientCompatibilityTests
         var stock = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
             .GetType("EFT.InventoryLogic.EItemAttributeId") ?? throw new TypeLoadException("EFT.InventoryLogic.EItemAttributeId");
         var values = AmmoAttributeIds.GetEnumValues();
+        Assert.That(values, Has.Count.EqualTo(6));
         Assert.That(values.Values, Is.Unique);
         foreach (var (name, value) in values)
         {
@@ -73,73 +82,71 @@ public sealed class ClientCompatibilityTests
             Assert.That(values[$"MunitionsExpert_{field.Name}"], Is.EqualTo(field.GetRawConstantValue()));
     }
 
-    [TestCase("CompactCharacteristicPanelPatch", "EFT.UI.CompactCharacteristicPanel", "Show",
-        "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
-    [TestCase("AmmoTemplatePatch", "EFT.InventoryLogic.AmmoTemplate", "GetCachedReadonlyQualities")]
-    [TestCase("AmmoBoxInspectPatch", "EFT.UI.ItemSpecificationPanel", "RecreateAttributeBars")]
-    [TestCase("ThrowWeapPatch", "EFT.InventoryLogic.ThrowWeap", ".ctor",
-        "System.String", "EFT.InventoryLogic.ThrowWeapTemplate")]
-    [TestCase("EntityIconPatch", "EFT.HandBook.EntityIcon", "Show",
-        "EFT.InventoryLogic.Item")]
-    [TestCase("GridItemViewPatch", "EFT.UI.DragAndDrop.GridItemView", "UpdateStaticInfo")]
-    [TestCase("SelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.SelectableSlotItemView", "UpdateStaticInfo")]
-    [TestCase("TextOnlySelectableSlotItemViewPatch", "EFT.UI.DragAndDrop.TextOnlySelectableSlotItemView", "UpdateStaticInfo")]
-    public void PatchResolvesInstalledSignature(string patchName, string declaringType, string methodName, params string[] parameters)
+    [Test]
+    public void AutoPatchInventoryMatchesTheVerifiedUiTargets()
     {
-        Type patch = PluginAssembly.GetType($"Liquidwarp.MunitionsExpert.{patchName}") ?? throw new TypeLoadException(patchName);
+        // Use SPT's discovery rules without installing patches or initializing the game.
+        var reflection = _context.LoadFromAssemblyName(new AssemblyName("SPTushonka.Reflection"));
+        var manager = reflection.GetType("SPTushonka.Reflection.Patching.PatchManager", throwOnError: true)!;
+        var discover = manager.GetMethod("GetPatches", BindingFlags.Instance | BindingFlags.NonPublic,
+            [typeof(Assembly)]) ?? throw new MissingMethodException(manager.FullName, "GetPatches");
+        var patches = (IEnumerable<Type>)discover.Invoke(RuntimeHelpers.GetUninitializedObject(manager), [PluginAssembly])!;
+        var verified = typeof(ClientCompatibilityTests).GetMethod(nameof(PatchResolvesInstalledSignature))!
+            .GetCustomAttributes<TestCaseAttribute>()
+            .Select(test => PluginAssembly.GetType($"Liquidwarp.MunitionsExpert.{test.Arguments[0]}", throwOnError: true));
+        Assert.That(patches, Is.EquivalentTo(verified), "Unexpected auto-patch. Check for eager template or constructor hooks.");
+    }
+
+    [TestCase("MunitionsIconPatch", "PatchPrefix", typeof(void), "EFT.UI.CompactCharacteristicPanel", "Show",
+        "EFT.InventoryLogic.ItemAttribute", "EFT.UI.SimpleTooltip", "System.Boolean", "System.Int32")]
+    [TestCase("MunitionsInspectPatch", "PatchPrefix", typeof(void), "EFT.UI.ItemSpecificationPanel", "RecreateAttributeBars")]
+    [TestCase("MunitionsComparePatch", "PatchPrefix", typeof(void), "EFT.UI.ItemSpecificationPanel", "SyncCompareAttributes",
+        "EFT.InventoryLogic.Item")]
+    [TestCase("MunitionsCharacteristicsPatch", "PatchPrefix", typeof(void), "EFT.UI.CharacteristicsPanel", "Show",
+        "EFT.InventoryLogic.Item", "EFT.InventoryLogic.Item")]
+    [TestCase("EntityIconPatch", "PatchPostfix", typeof(void), "EFT.HandBook.EntityIcon", "Show",
+        "EFT.InventoryLogic.Item")]
+    [TestCase("GridItemViewPatch", "PatchPostfix", typeof(void), "EFT.UI.DragAndDrop.GridItemView", "UpdateStaticInfo")]
+    [TestCase("SelectableSlotItemViewPatch", "PatchPostfix", typeof(void), "EFT.UI.DragAndDrop.SelectableSlotItemView", "UpdateStaticInfo")]
+    [TestCase("TextOnlySelectableSlotItemViewPatch", "PatchPostfix", typeof(void), "EFT.UI.DragAndDrop.TextOnlySelectableSlotItemView", "UpdateStaticInfo")]
+    public void PatchResolvesInstalledSignature(string patchName, string hookName, Type returnType,
+        string declaringType, string methodName, params string[] parameters)
+    {
+        var patch = PluginAssembly.GetType($"Liquidwarp.MunitionsExpert.{patchName}", throwOnError: true)!;
         Assert.That(patch.BaseType?.FullName, Is.EqualTo("SPTushonka.Reflection.Patching.ModulePatch"));
-        // GetTargetMethod only inspects types. Skip the base constructor, which initializes Harmony.
-        object instance = RuntimeHelpers.GetUninitializedObject(patch);
+        // Resolve the target without initializing Harmony or installing a detour.
         var lookup = patch.GetMethod("GetTargetMethod", BindingFlags.NonPublic | BindingFlags.Instance)
-            ?? throw new MissingMethodException(patchName, "GetTargetMethod");
-        var target = lookup.Invoke(instance, null) as MethodBase
+            ?? throw new MissingMethodException(patch.FullName, "GetTargetMethod");
+        var target = lookup.Invoke(RuntimeHelpers.GetUninitializedObject(patch), null) as MethodInfo
             ?? throw new AssertionException($"{patchName} did not resolve {declaringType}.{methodName}");
-        Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null,
-            $"{patchName} must bind to a generated IL2CPP method with a native pointer field");
         Assert.That(target.DeclaringType?.FullName, Is.EqualTo(declaringType));
         Assert.That(target.Name, Is.EqualTo(methodName));
+        Assert.That(target.ReturnType, Is.EqualTo(returnType));
+        Assert.That(Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(target), Is.Not.Null);
         Assert.That(target.GetCustomAttribute<InlinedIntoAttribute>()?.Count ?? 0, Is.Zero,
             $"Check native callers that bypass {patchName}.");
         var targetParameters = target.GetParameters();
         Assert.That(targetParameters.Select(p => p.ParameterType.FullName), Is.EqualTo(parameters));
-        if (target is MethodInfo method)
-        {
-            string expectedReturn = patchName == "AmmoTemplatePatch"
-                ? "Il2CppSystem.Collections.Generic.List`1[EFT.InventoryLogic.ItemAttribute]"
-                : "System.Void";
-            Assert.That(method.ReturnType.ToString(), Is.EqualTo(expectedReturn));
-        }
 
         var hooks = patch.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
             .Where(m => m.Name is "PatchPrefix" or "PatchPostfix").ToArray();
-        string[] expectedHooks = patchName switch
+        Assert.That(hooks.Select(h => h.Name), Is.EquivalentTo(new[] { hookName }));
+        var hook = hooks.Single();
+        Assert.That(hook.CustomAttributes.Select(a => a.AttributeType.FullName),
+            Does.Contain($"SPTushonka.Reflection.Patching.{hookName}Attribute"));
+        foreach (var argument in hook.GetParameters())
         {
-            "AmmoTemplatePatch" => ["PatchPrefix", "PatchPostfix"],
-            "CompactCharacteristicPanelPatch" or "AmmoBoxInspectPatch" => ["PatchPrefix"],
-            _ => ["PatchPostfix"]
-        };
-        Assert.That(hooks.Select(h => h.Name), Is.EquivalentTo(expectedHooks));
-        foreach (var hook in hooks)
-        {
-            Assert.That(hook.CustomAttributes.Select(a => a.AttributeType.FullName),
-                Does.Contain($"SPTushonka.Reflection.Patching.{hook.Name}Attribute"));
-            var arguments = hook.GetParameters();
-            if (patchName == "AmmoTemplatePatch")
+            var supplied = argument.Name switch
             {
-                var state = arguments.Single(p => p.Name == "__state");
-                bool prefix = hook.Name == "PatchPrefix";
-                Assert.That(state.IsOut, Is.EqualTo(prefix));
-                Assert.That(state.ParameterType, Is.EqualTo(prefix ? typeof(bool).MakeByRefType() : typeof(bool)));
-            }
-            foreach (var argument in arguments)
-            {
-                if (argument.Name == "__state" && patchName == "AmmoTemplatePatch") continue;
-                var supplied = argument.Name == "__instance" && !target.IsStatic
-                    ? target.DeclaringType
-                    : targetParameters.SingleOrDefault(p => p.Name == argument.Name)?.ParameterType;
-                Assert.That(argument.ParameterType.IsAssignableFrom(supplied), Is.True,
-                    $"{patchName}.{hook.Name}({argument.Name}) expects {argument.ParameterType}, {target.Name} supplies {supplied}");
-            }
+                "__instance" when !target.IsStatic => target.DeclaringType,
+                "__result" when returnType != typeof(void) => returnType.MakeByRefType(),
+                _ => targetParameters.SingleOrDefault(p => p.Name == argument.Name)?.ParameterType
+            };
+            bool compatible = argument.Name == "__instance"
+                ? argument.ParameterType.IsAssignableFrom(supplied)
+                : argument.ParameterType == supplied;
+            Assert.That(compatible, Is.True,
+                $"{patchName}.{hookName}({argument.Name}) expects {argument.ParameterType}, {target.Name} supplies {supplied}");
         }
     }
 

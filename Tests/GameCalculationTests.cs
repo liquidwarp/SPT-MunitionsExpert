@@ -21,6 +21,25 @@ public sealed class GameCalculationTests
     public void CloseGameAssembly() => _game?.Dispose();
 
     [Test]
+    public void LooseRoundUsesTheTemplateQualityListDirectly()
+    {
+        const string review = "Review Ammo..ctor, GetCachedReadonlyQualities and Item.Attributes on this client.";
+        const int constructor = 0x1098660;
+        const int call = constructor + 0x29;
+        var code = _game.GetSectionData(constructor).GetReader(0, 0x39);
+        code.Offset = 0x14;
+        // Save template in rdi and this in rbx, then call template.GetCachedReadonlyQualities().
+        Assert.That(Convert.ToHexString(code.ReadBytes(6)), Is.EqualTo("498BF8488BD9"), review);
+        code.Offset = 0x26;
+        Assert.That(Convert.ToHexString(code.ReadBytes(4)), Is.EqualTo("488BCFE8"), review);
+        Assert.That(call + 5 + code.ReadInt32(), Is.EqualTo(0x10963B0), review);
+        // The write barrier check leaves rax untouched. Store the returned list at this + 0x70.
+        Assert.That(code.ReadUInt16(), Is.EqualTo(0x3D83), review);
+        code.ReadInt32();
+        Assert.That(Convert.ToHexString(code.ReadBytes(5)), Is.EqualTo("0048894370"), review);
+    }
+
+    [Test]
     public void FragmentReadoutFormatsTheInstalledExplosionCap()
     {
         const string review = "Review the count clamp in ExplosionSharedMethods.Explosion in the selected GameAssembly.dll.";

@@ -9,6 +9,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\MunitionsExpert.csproj" />
+        <Compile Include="..\AmmoAttributes.cs" />
         <Compile Include="..\AmmoBoxExtensions.cs" />
         <Compile Include="..\FragmentRows.cs" />
         <Reference Include="$(SPTPath)\BepInEx\interop\Comfort.dll" Private="false" />

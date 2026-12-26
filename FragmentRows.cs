@@ -23,15 +23,15 @@ internal static partial class Explosives
     private static IEnumerable<ItemAttribute> CreateFragmentRows(AmmoTemplate fragment)
     {
         var values = Fragments.GetValue(fragment, static t => new(t));
-        yield return CompactAttribute.Create(Settings.Current.FragmentDamage, EItemAttributeId.MaxAmmoDamage, "FragmentDamage",
+        yield return CompactAttribute.Create(Settings.Current.FragmentDamage, AmmoAttributeIds.FragmentDamage, "FragmentDamage",
             values.Damage, values.DamageText,
             displayName: "Fragment damage");
 
-        yield return CompactAttribute.Create(Settings.Current.FragmentPenetration, EItemAttributeId.AmmoPenetrationPower, "FragmentPenetrationPower",
+        yield return CompactAttribute.Create(Settings.Current.FragmentPenetration, AmmoAttributeIds.FragmentPenetration, "FragmentPenetrationPower",
             values.Penetration, values.PenetrationText,
             displayName: "Fragment penetration");
 
-        yield return CompactAttribute.Create(Settings.Current.FragmentArmorDamage, AmmoAttributeIds.ArmorDamage, "FragmentArmorDamage",
+        yield return CompactAttribute.Create(Settings.Current.FragmentArmorDamage, AmmoAttributeIds.FragmentArmorDamage, "FragmentArmorDamage",
             values.ArmorDamage, values.ArmorDamageText,
             displayName: "Fragment armor damage",
             tooltip: () => Tooltips.ArmorDamage);

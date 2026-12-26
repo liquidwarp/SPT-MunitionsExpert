@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using RegisteredIds = Liquidwarp.MunitionsExpert.AmmoAttributeIds;
 
 namespace Liquidwarp.MunitionsExpert;
 
@@ -11,12 +12,14 @@ internal static partial class Explosives
         public int Damage, PenetrationPower, ArmorDamage;
     }
 
-    private sealed record ItemAttribute(string Name, Func<float> Base, Func<string> Text);
+    private sealed record ItemAttribute(int Id, string Name, Func<float> Base, Func<string> Text);
 
-    private enum EItemAttributeId { MaxAmmoDamage, AmmoPenetrationPower, ArmorDamage }
+    // Inline the production constants so this fixture can run without loading EFT.
     private static class AmmoAttributeIds
     {
-        internal const EItemAttributeId ArmorDamage = EItemAttributeId.ArmorDamage;
+        internal const int FragmentDamage = (int)RegisteredIds.FragmentDamage;
+        internal const int FragmentPenetration = (int)RegisteredIds.FragmentPenetration;
+        internal const int FragmentArmorDamage = (int)RegisteredIds.FragmentArmorDamage;
     }
 
     private sealed class Settings
@@ -29,9 +32,9 @@ internal static partial class Explosives
 
     private static class CompactAttribute
     {
-        internal static ItemAttribute Create(bool setting, EItemAttributeId id, string name,
+        internal static ItemAttribute Create(bool setting, int id, string name,
             Func<float> value, Func<string> text, string displayName, Func<string>? tooltip = null) =>
-            new(name, value, text);
+            new(id, name, value, text);
     }
 
     [Test]
@@ -42,6 +45,7 @@ internal static partial class Explosives
         var second = CreateFragmentRows(template).ToArray();
         var other = CreateFragmentRows(new AmmoTemplate { Damage = 40, PenetrationPower = 13, ArmorDamage = 18 }).ToArray();
 
+        Assert.That(first.Select(row => row.Id), Is.EqualTo(new[] { -7704, -7705, -7706 }));
         Assert.That(first.Select(row => row.Name), Is.EqualTo(new[] { "FragmentDamage", "FragmentPenetrationPower", "FragmentArmorDamage" }));
         Assert.That(second.Length, Is.EqualTo(first.Length));
         for (int i = 0; i < first.Length; i++)

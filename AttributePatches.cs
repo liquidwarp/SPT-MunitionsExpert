@@ -1,4 +1,3 @@
-using System;
 using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI;
@@ -6,7 +5,7 @@ using SPTushonka.Reflection.Patching;
 
 namespace Liquidwarp.MunitionsExpert;
 
-internal class CompactCharacteristicPanelPatch : ModulePatch
+internal sealed class MunitionsIconPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
         typeof(CompactCharacteristicPanel).GetMethod(nameof(CompactCharacteristicPanel.Show), BindingFlags.Public | BindingFlags.Instance,
@@ -15,53 +14,53 @@ internal class CompactCharacteristicPanelPatch : ModulePatch
     [PatchPrefix]
     private static void PatchPrefix(ItemAttribute? itemAttribute)
     {
-        if (!CompactAttribute.TryGetId(itemAttribute, out var id) || !IconCache.TryGet(id, out var sprite))
+        if (!CompactAttribute.TryGetId(itemAttribute, out var id))
+            return;
+
+        var iconId = AmmoAttributeIds.GetIconId(id);
+        if (iconId == EItemAttributeId.Undefined)
             return;
 
         // Hook the caller because the IL2CPP detour reboxes GetAttributeIcon's Enum argument.
         var sprites = EFTHardSettings.Instance.StaticIcons.ItemAttributeSprites;
-        if (!sprites.ContainsKey(id))
+        if (sprites.ContainsKey(id))
+            return;
+
+        // Fragment armor damage can be shown before the direct-hit icon is registered.
+        if (sprites.TryGetValue(iconId, out var sprite) || IconCache.TryGet(iconId, out sprite))
             sprites.Add(id, sprite);
     }
 }
 
-internal class AmmoTemplatePatch : ModulePatch
+internal sealed class MunitionsInspectPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(AmmoTemplate).GetMethod(nameof(AmmoTemplate.GetCachedReadonlyQualities), BindingFlags.Public | BindingFlags.Instance,
-            Type.EmptyTypes);
+        typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.RecreateAttributeBars), []);
 
     [PatchPrefix]
-    private static void PatchPrefix(AmmoTemplate __instance, out bool __state) =>
-        __state = __instance._cachedQualities == null;
-
-    [PatchPostfix]
-    private static void PatchPostfix(AmmoTemplate __instance, bool __state)
-    {
-        if (__state)
-            __instance.AddExtraAttributes();
-    }
+    private static void PatchPrefix(ItemSpecificationPanel __instance) =>
+        AmmoAttributes.EnsureAdded(__instance._item);
 }
 
-internal sealed class AmmoBoxInspectPatch : ModulePatch
+internal sealed class MunitionsComparePatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.RecreateAttributeBars), Type.EmptyTypes);
+        typeof(ItemSpecificationPanel).GetMethod(nameof(ItemSpecificationPanel.SyncCompareAttributes), [typeof(Item)]);
 
     [PatchPrefix]
-    private static void PatchPrefix(ItemSpecificationPanel __instance)
-    {
-        if (__instance._item is AmmoBox box)
-            box.AddAmmoAttributes();
-    }
+    private static void PatchPrefix(Item? compareItem) =>
+        AmmoAttributes.EnsureAdded(compareItem);
 }
 
-internal class ThrowWeapPatch : ModulePatch
+internal sealed class MunitionsCharacteristicsPatch : ModulePatch
 {
     protected override MethodBase? GetTargetMethod() =>
-        typeof(ThrowWeap).GetConstructor([typeof(string), typeof(ThrowWeapTemplate)]);
+        typeof(CharacteristicsPanel).GetMethod(nameof(CharacteristicsPanel.Show), [typeof(Item), typeof(Item)]);
 
-    [PatchPostfix]
-    private static void PatchPostfix(ThrowWeap __instance) =>
-        __instance.AddExtraAttributes();
+    [PatchPrefix]
+    private static void PatchPrefix(Item? item, Item? compareItem)
+    {
+        AmmoAttributes.EnsureAdded(item);
+        AmmoAttributes.EnsureAdded(compareItem);
+    }
 }
