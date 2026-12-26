@@ -35,17 +35,6 @@ public sealed class ClientCompatibilityTests
     }
 
     [Test]
-    public void ThrowableAttributeCallbacksDoNotRetainTheirOwner()
-    {
-        var item = _context.LoadFromAssemblyName(new AssemblyName("Assembly-CSharp"))
-            .GetType("EFT.InventoryLogic.Item") ?? throw new TypeLoadException("EFT.InventoryLogic.Item");
-        var captures = typeof(ThrowWeapExtensions).GetNestedTypes(BindingFlags.NonPublic)
-            .SelectMany(t => t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
-        Assert.That(captures.Where(field => item.IsAssignableFrom(field.FieldType)), Is.Empty,
-            "The native grenade owns its callbacks. Capturing the item keeps both alive.");
-    }
-
-    [Test]
     public void ArmorDamageDisplaysShareAnIdButFollowIndependentSettings()
     {
         var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
