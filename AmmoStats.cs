@@ -17,6 +17,7 @@ internal static class AmmoStats
 
     public static string Chance(float chance) => $"{Math.Clamp(chance, 0f, 1f) * 100f:F1}%";
     public static string ArmorDamage(int percent) => $"{percent}%";
+    public static bool HasModifier(float factor) => factor > 0f && factor != 1f;
     public static string Modifier(float factor) => $"{(factor - 1f) * 100f:F1}%";
 
     public static int MisfireTier(float chance, float max) => MalfunctionTier(chance, max, 3f, 4f);

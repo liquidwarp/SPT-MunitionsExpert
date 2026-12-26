@@ -12,28 +12,31 @@ internal static partial class Explosives
 
     private sealed class FragmentValues(AmmoTemplate template)
     {
-        internal readonly Func<float> Damage = () => template.Damage;
-        internal readonly Func<string> DamageText = () => template.Damage.ToString();
-        internal readonly Func<float> Penetration = () => template.PenetrationPower;
-        internal readonly Func<string> PenetrationText = () => template.PenetrationPower.ToString();
-        internal readonly Func<float> ArmorDamage = () => template.ArmorDamage;
-        internal readonly Func<string> ArmorDamageText = () => AmmoStats.ArmorDamage(template.ArmorDamage);
+        internal Func<float> Damage => field ??= () => template.Damage;
+        internal Func<string> DamageText => field ??= () => template.Damage.ToString();
+        internal Func<float> Penetration => field ??= () => template.PenetrationPower;
+        internal Func<string> PenetrationText => field ??= () => template.PenetrationPower.ToString();
+        internal Func<float> ArmorDamage => field ??= () => template.ArmorDamage;
+        internal Func<string> ArmorDamageText => field ??= () => AmmoStats.ArmorDamage(template.ArmorDamage);
     }
 
     private static IEnumerable<ItemAttribute> CreateFragmentRows(AmmoTemplate fragment)
     {
         var values = Fragments.GetValue(fragment, static t => new(t));
-        yield return CompactAttribute.Create(Settings.Current.FragmentDamage, AmmoAttributeIds.FragmentDamage, "FragmentDamage",
-            values.Damage, values.DamageText,
-            displayName: "Fragment damage");
+        if (fragment.Damage != 0)
+            yield return CompactAttribute.Create(Settings.Current.FragmentDamage, AmmoAttributeIds.FragmentDamage, "FragmentDamage",
+                values.Damage, values.DamageText,
+                displayName: "Fragment damage");
 
-        yield return CompactAttribute.Create(Settings.Current.FragmentPenetration, AmmoAttributeIds.FragmentPenetration, "FragmentPenetrationPower",
-            values.Penetration, values.PenetrationText,
-            displayName: "Fragment penetration");
+        if (fragment.PenetrationPower != 0)
+            yield return CompactAttribute.Create(Settings.Current.FragmentPenetration, AmmoAttributeIds.FragmentPenetration, "FragmentPenetrationPower",
+                values.Penetration, values.PenetrationText,
+                displayName: "Fragment penetration");
 
-        yield return CompactAttribute.Create(Settings.Current.FragmentArmorDamage, AmmoAttributeIds.FragmentArmorDamage, "FragmentArmorDamage",
-            values.ArmorDamage, values.ArmorDamageText,
-            displayName: "Fragment armor damage",
-            tooltip: () => Tooltips.ArmorDamage);
+        if (fragment.ArmorDamage != 0)
+            yield return CompactAttribute.Create(Settings.Current.FragmentArmorDamage, AmmoAttributeIds.FragmentArmorDamage, "FragmentArmorDamage",
+                values.ArmorDamage, values.ArmorDamageText,
+                displayName: "Fragment armor damage",
+                tooltip: () => Tooltips.ArmorDamage);
     }
 }

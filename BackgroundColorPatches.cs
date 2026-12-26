@@ -47,7 +47,7 @@ internal class EntityIconPatch : ModulePatch
     [PatchPostfix]
     private static void PatchPostfix(EntityIcon __instance, Item? item)
     {
-        if (AmmoBackgroundColor.TryGet(item, out Color color))
+        if (Settings.Current.ColorizeBackgrounds.Value && AmmoBackgroundColor.TryGet(item, out Color color))
             __instance._colorPanel.color = color;
     }
 }

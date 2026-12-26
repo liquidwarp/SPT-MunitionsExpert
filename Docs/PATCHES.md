@@ -11,7 +11,7 @@
 | `MunitionsCharacteristicsPatch` | `CharacteristicsPanel.Show(Item, Item)` | Prefix | Prepares both items in the separate characteristics panel. [Patch](../AttributePatches.cs) |
 | `MunitionsIconPatch` | `CompactCharacteristicPanel.Show(ItemAttribute, SimpleTooltip, bool, int)` | Prefix | Supplies missing icons for the six custom stats. Fragment rows reuse the corresponding direct-hit sprites. [Patch](../AttributePatches.cs) · [Icon mapping](../MunitionsExpert.cs) |
 
-Explosive rounds and throwables both gain fragment damage, penetration and armor damage when the fragment count is positive and the fragment type resolves to an ammo template. Each stat has its own switch under **Inspect Stats**. [Explosives](../MunitionsExpert.cs) reads `ExplosionSharedMethods.MAX_FRAGMENTS` once for both readouts, their tooltips and the setting description. A count of `30 (120)` means EFT caps the 120 fragments requested by the template at 30. [Readout calculations](../AmmoStats.cs) · [Settings](../Settings.cs)
+Explosive rounds and throwables show nonzero fragment damage, penetration and armor damage when the fragment count is positive and the fragment type resolves to an ammo template. Each stat has its own switch under **Inspect Stats**. [Explosives](../MunitionsExpert.cs) reads `ExplosionSharedMethods.MAX_FRAGMENTS` once for both readouts, their tooltips and the setting description. A count of `30 (120)` means EFT caps the 120 fragments requested by the template at 30. [Readout calculations](../AmmoStats.cs) · [Settings](../Settings.cs)
 
 [Cartridge lookup](../AmmoBoxExtensions.cs) requires one slot filter with a single allowed ID. Loaded boxes use `StackSlot.Last`. Each inspection calls `GetCachedReadonlyQualities()` even when the cache is warm so other mods can adjust the returned rows. Only empty previews need to look up the filter ID in the template database. Both paths use the same per-round stats, tooltips, background color and settings as loose ammo.
 
@@ -21,7 +21,7 @@ On EFT build 48982, `GridItemView.UpdateStaticInfo()` inlines the base color ass
 
 **Background Colors** is enabled by default. Ammo with zero or negative penetration keeps its stock color. For positive penetration, the mod selects the highest armor class whose resistance the round meets, falling back to **Unarmored**. Classes 6 and above share **Class 6+**. The numbers in the setting descriptions assume stock resistances. The calculation uses the current game configuration. [Class selection](../AmmoStats.cs) · [Settings](../Settings.cs) · [Boundary tests](../Tests/AmmoStatTests.cs)
 
-The three item view postfixes call the same helper, which updates the current and original background colors, initializes the animator with that color, then calls EFT’s `UpdateColor()` to apply the current highlight state. [Color application](../MunitionsExpert.cs)
+With **Background Colors** disabled, the grid and selectable slot hooks return before reading `view.Item`. The handbook hook checks the same setting before resolving the color. When enabled, the three item view postfixes update the current and original background colors, initialize the animator with that color, then call EFT’s `UpdateColor()` to apply the current highlight state. [Color application](../MunitionsExpert.cs)
 
 | Patch | Target | Hook | Feature |
 | --- | --- | --- | --- |
@@ -29,6 +29,8 @@ The three item view postfixes call the same helper, which updates the current an
 | `SelectableSlotItemViewPatch` | `SelectableSlotItemView.UpdateStaticInfo()` | Postfix | Colors the selectable slot after its override assigns the slot background. [Source](../BackgroundColorPatches.cs) |
 | `TextOnlySelectableSlotItemViewPatch` | `TextOnlySelectableSlotItemView.UpdateStaticInfo()` | Postfix | Colors the text-only slot after its own binding override. [Source](../BackgroundColorPatches.cs) |
 | `EntityIconPatch` | `EntityIcon.Show(Item)` | Postfix | Applies the same penetration-class color to the handbook icon’s color panel. [Source](../BackgroundColorPatches.cs) |
+
+For profiling, `AmmoBackgroundColor.Apply` keeps the `GetItem` read and `ApplyColor` update in separate non-inlined methods. This lets a managed profiler distinguish wrapper resolution from visual updates. No profiler is required to use the mod.
 
 ## Row lifetime
 
@@ -38,7 +40,9 @@ Boxes request the current list on every inspection. The [row merge](../AmmoAttri
 
 EFT omits the tooltip when cloning an attribute. For explosive rounds and boxes, inspection sets the direct-hit explanation on the displayed damage row after merging. The fragment damage row has a separate ID.
 
-The [inspection code](../AmmoAttributes.cs) treats any one of the mod’s shared display callbacks as evidence that the group is present. This survives managed wrapper replacement and leaves individual rows alone on refresh. EFT can skip zero-valued stats. If it skips the entire group, a later inspection can retry. The mod keeps no list of inspected items or templates.
+The [inspection code](../AmmoAttributes.cs) treats any one of the mod’s shared display callbacks as evidence that the group is present. This survives managed wrapper replacement and leaves individual rows alone on refresh. The mod keeps no list of inspected items or templates.
+
+EFT discards attributes whose base value is zero. MunitionsExpert checks the value before constructing a row or converting its callbacks. For heat and durability, a factor of 1 means zero change. Positive factors below 1 still show a reduction. The remaining rows go through EFT’s normal checks and read current values when displayed.
 
 The Unity UI thread creates one display per setting on first use. Rows reuse its boxed ID and display delegates. [Fragment rows](../FragmentRows.cs) have separate IDs so EFT can distinguish them from direct hits during comparison.
 

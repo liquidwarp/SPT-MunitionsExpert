@@ -38,6 +38,21 @@ internal static partial class Explosives
     }
 
     [Test]
+    public static void ZeroFragmentValuesAreSkippedIndependently()
+    {
+        var template = new AmmoTemplate();
+        Assert.That(CreateFragmentRows(template), Is.Empty);
+        template.ArmorDamage = 50;
+        Assert.That(CreateFragmentRows(template).Single().Id, Is.EqualTo(AmmoAttributeIds.FragmentArmorDamage));
+        template.ArmorDamage = 0;
+        template.Damage = 1;
+        Assert.That(CreateFragmentRows(template).Single().Id, Is.EqualTo(AmmoAttributeIds.FragmentDamage));
+        template.Damage = 0;
+        template.PenetrationPower = 1;
+        Assert.That(CreateFragmentRows(template).Single().Id, Is.EqualTo(AmmoAttributeIds.FragmentPenetration));
+    }
+
+    [Test]
     public static void SharedFragmentTemplateReusesLiveCallbacksButNeverSharesRows()
     {
         var template = new AmmoTemplate { Damage = 40, PenetrationPower = 13, ArmorDamage = 18 };

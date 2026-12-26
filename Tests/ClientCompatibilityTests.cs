@@ -35,6 +35,31 @@ public sealed class ClientCompatibilityTests
     }
 
     [Test]
+    [NonParallelizable]
+    public void DisabledBackgroundsReturnBeforeReadingTheView()
+    {
+        // Settings.Init needs Unity. Bind only the switch and restore the previous settings.
+        var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)
+            { SaveOnConfigSet = false };
+        var enabled = config.Bind("Background Colors", "Enabled", false, "");
+        var settings = RuntimeHelpers.GetUninitializedObject(typeof(Settings));
+        typeof(Settings).GetField("<ColorizeBackgrounds>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(settings, enabled);
+        var current = typeof(Settings).GetProperty(nameof(Settings.Current))!;
+        var previous = current.GetValue(null);
+        try
+        {
+            current.SetValue(null, settings);
+            // Any attempt to read view.Item on this path would throw.
+            AmmoBackgroundColor.Apply(null!);
+        }
+        finally
+        {
+            current.SetValue(null, previous);
+        }
+    }
+
+    [Test]
     public void ArmorDamageDisplaysHaveIndependentIdsAndSettings()
     {
         var config = new ConfigFile(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), false)

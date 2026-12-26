@@ -58,6 +58,16 @@ public sealed class AmmoStatTests
         Assert.That(AmmoStats.Modifier(factor), Is.EqualTo(expected));
 
     [Test]
+    public void HeatAndWearSkipInactiveAndNeutralFactorsButKeepSmallChanges()
+    {
+        Assert.That(AmmoStats.HasModifier(-1f), Is.False);
+        Assert.That(AmmoStats.HasModifier(0f), Is.False);
+        Assert.That(AmmoStats.HasModifier(1f), Is.False);
+        Assert.That(AmmoStats.HasModifier(MathF.BitDecrement(1f)), Is.True);
+        Assert.That(AmmoStats.HasModifier(MathF.BitIncrement(1f)), Is.True);
+    }
+
+    [Test]
     public void ArmorDamageIsAlreadyAPercentage() =>
         Assert.That(AmmoStats.ArmorDamage(37), Is.EqualTo("37%"));
 

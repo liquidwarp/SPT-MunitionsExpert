@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Liquidwarp.MunitionsExpert;
@@ -67,10 +68,21 @@ internal static class IconCache
 
 internal static class AmmoBackgroundColor
 {
+    // Keep item resolution and view updates separately measurable by a managed profiler.
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Apply(ItemView view)
     {
-        if (!TryGet(view.Item, out Color color)) return;
+        if (!Settings.Current.ColorizeBackgrounds.Value) return;
+        if (TryGet(GetItem(view), out Color color))
+            ApplyColor(view, color);
+    }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Item? GetItem(ItemView view) => view.Item;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ApplyColor(ItemView view, Color color)
+    {
         view.BackgroundColor = color;
         view.OriginalBackgroundColor = color;
         view.Animator.Init(color);
@@ -80,8 +92,6 @@ internal static class AmmoBackgroundColor
     public static bool TryGet(Item? item, out Color color)
     {
         color = default;
-        if (!Settings.Current.ColorizeBackgrounds.Value)
-            return false;
 
         var template = item switch
         {
@@ -175,14 +185,16 @@ internal static class AmmoTemplateExtensions
 {
     public static void AddExtraAttributes(this AmmoTemplate instance)
     {
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.ArmorDamage, AmmoAttributeIds.ArmorDamage,
-            nameof(AmmoAttributeIds.ArmorDamage),
-            () => instance.ArmorDamage,
-            () => AmmoStats.ArmorDamage(instance.ArmorDamage),
-            displayName: "Armor damage",
-            tooltip: () => Tooltips.ArmorDamage));
+        // EFT checks Base after construction. Skip rows it would discard before converting delegates.
+        if (instance.ArmorDamage != 0)
+            instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.ArmorDamage, AmmoAttributeIds.ArmorDamage,
+                nameof(AmmoAttributeIds.ArmorDamage),
+                () => instance.ArmorDamage,
+                () => AmmoStats.ArmorDamage(instance.ArmorDamage),
+                displayName: "Armor damage",
+                tooltip: () => Tooltips.ArmorDamage));
 
-        if (instance.DurabilityBurnModificator > 0f)
+        if (AmmoStats.HasModifier(instance.DurabilityBurnModificator))
             instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.DurabilityBurn, EItemAttributeId.DurabilityBurn,
                 EItemAttributeId.DurabilityBurn.GetName(),
                 () => instance.DurabilityBurnModificator - 1f,
@@ -190,7 +202,7 @@ internal static class AmmoTemplateExtensions
                 labelVariations: EItemAttributeLabelVariations.Colored,
                 lessIsGood: true));
 
-        if (instance.HeatFactor > 0f)
+        if (AmmoStats.HasModifier(instance.HeatFactor))
             instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.HeatFactor, EItemAttributeId.HeatFactor,
                 EItemAttributeId.HeatFactor.GetName(),
                 () => instance.HeatFactor - 1f,
@@ -198,29 +210,33 @@ internal static class AmmoTemplateExtensions
                 labelVariations: EItemAttributeLabelVariations.Colored,
                 lessIsGood: true));
 
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FragmentationChance, AmmoAttributeIds.FragmentationChance,
-            nameof(AmmoAttributeIds.FragmentationChance),
-            () => instance.FragmentationChance,
-            () => AmmoStats.Chance(instance.FragmentationChance),
-            displayName: "Fragmentation chance",
-            tooltip: () => Tooltips.FragmentationChance));
+        if (instance.FragmentationChance != 0f)
+            instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FragmentationChance, AmmoAttributeIds.FragmentationChance,
+                nameof(AmmoAttributeIds.FragmentationChance),
+                () => instance.FragmentationChance,
+                () => AmmoStats.Chance(instance.FragmentationChance),
+                displayName: "Fragmentation chance",
+                tooltip: () => Tooltips.FragmentationChance));
 
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.RicochetChance, AmmoAttributeIds.RicochetChance,
-            nameof(AmmoAttributeIds.RicochetChance),
-            () => instance.RicochetChance,
-            () => AmmoStats.Chance(instance.RicochetChance),
-            displayName: "Ricochet chance",
-            tooltip: () => Tooltips.RicochetChance));
+        if (instance.RicochetChance != 0f)
+            instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.RicochetChance, AmmoAttributeIds.RicochetChance,
+                nameof(AmmoAttributeIds.RicochetChance),
+                () => instance.RicochetChance,
+                () => AmmoStats.Chance(instance.RicochetChance),
+                displayName: "Ricochet chance",
+                tooltip: () => Tooltips.RicochetChance));
 
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.MisfireChance, EItemAttributeId.MalfMisfireChance,
-            EItemAttributeId.MalfMisfireChance.GetName(),
-            () => instance.MalfMisfireChance,
-            () => AmmoTemplate.MalfChancesKeys[AmmoStats.MisfireTier(instance.MalfMisfireChance, AmmoTemplate.MaxMalfMisfireChance)].Localized()));
+        if (instance.MalfMisfireChance != 0f)
+            instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.MisfireChance, EItemAttributeId.MalfMisfireChance,
+                EItemAttributeId.MalfMisfireChance.GetName(),
+                () => instance.MalfMisfireChance,
+                () => AmmoTemplate.MalfChancesKeys[AmmoStats.MisfireTier(instance.MalfMisfireChance, AmmoTemplate.MaxMalfMisfireChance)].Localized()));
 
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FeedFailureChance, EItemAttributeId.MalfFeedChance,
-            EItemAttributeId.MalfFeedChance.GetName(),
-            () => instance.MalfFeedChance,
-            () => AmmoTemplate.MalfChancesKeys[AmmoStats.FeedFailureTier(instance.MalfFeedChance, AmmoTemplate.MaxMalfFeedChance)].Localized()));
+        if (instance.MalfFeedChance != 0f)
+            instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FeedFailureChance, EItemAttributeId.MalfFeedChance,
+                EItemAttributeId.MalfFeedChance.GetName(),
+                () => instance.MalfFeedChance,
+                () => AmmoTemplate.MalfChancesKeys[AmmoStats.FeedFailureTier(instance.MalfFeedChance, AmmoTemplate.MaxMalfFeedChance)].Localized()));
 
         if (AmmoStats.HasBlast(instance.HasGrenaderComponent, instance.MaxExplosionDistance))
             instance.AddExplosiveAttributes();
@@ -234,12 +250,13 @@ internal static class AmmoTemplateExtensions
 
     private static void AddExplosiveAttributes(this AmmoTemplate instance)
     {
-        instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.BlastDamage, EItemAttributeId.MaximumThrowDamage,
-            "BlastDamage",
-            () => instance.ExplosionStrength,
-            () => instance.ExplosionStrength.ToString(),
-            displayName: "Blast damage",
-            tooltip: () => Tooltips.BlastDamage));
+        if (instance.ExplosionStrength != 0f)
+            instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.BlastDamage, EItemAttributeId.MaximumThrowDamage,
+                "BlastDamage",
+                () => instance.ExplosionStrength,
+                () => instance.ExplosionStrength.ToString(),
+                displayName: "Blast damage",
+                tooltip: () => Tooltips.BlastDamage));
 
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.ExplosionRadius, EItemAttributeId.ExplosionDistance,
             EItemAttributeId.ExplosionDistance.GetName(),
@@ -253,13 +270,16 @@ internal static class AmmoTemplateExtensions
                 () => AmmoStats.FuseArming(instance.FuzeArmTimeSec, instance.InitialSpeed),
                 displayName: "Fuse arming"));
 
+        int fragments = instance.FragmentsCount;
+        if (fragments == 0) return;
+
         instance.SafelyAddQualityToList(CompactAttribute.Create(Settings.Current.FragmentCount, EItemAttributeId.FragmentsCount,
             EItemAttributeId.FragmentsCount.GetName(),
             () => instance.FragmentsCount,
             () => Explosives.FragmentCount(instance.FragmentsCount),
             tooltip: () => Explosives.FragmentTooltip));
 
-        foreach (ItemAttribute attribute in Explosives.CreateFragmentAttributes(instance.FragmentsCount, instance.FragmentType))
+        foreach (ItemAttribute attribute in Explosives.CreateFragmentAttributes(fragments, instance.FragmentType))
             instance.SafelyAddQualityToList(attribute);
     }
 }
