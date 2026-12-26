@@ -15,7 +15,7 @@ internal static partial class AmmoBoxExtensions
     internal sealed class Slot
     {
         public FilterEntry[]? Filters = [new("round")];
-        public (int Count, object[] _items) _items = (0, []);
+        public object? Last { get; set; }
     }
 
     internal sealed record FilterEntry(params string[] Filter);
@@ -24,7 +24,6 @@ internal static partial class AmmoBoxExtensions
 
     internal sealed class Rows : List<Row>
     {
-        public List<Row> _items => this;
         public int Searches { get; private set; }
 
         public new bool Contains(Row row)
@@ -60,15 +59,26 @@ internal static partial class AmmoBoxExtensions
     public static void ResetFactory() => Singleton<ItemFactory>.Instance = null;
 
     [Test]
-    public static void LoadedBoxUsesLastActiveStackWithoutFactory()
+    public static void LoadedBoxFollowsLastCartridgeWithoutFactory()
     {
         var box = new AmmoBox();
         var round = new AmmoTemplate();
-        // The unused tail of the backing array must never be read.
-        box.Cartridges._items = (2, [new Ammo(new()), new Ammo(round), new Ammo(new())]);
+        box.Cartridges.Last = new Ammo(round);
         Assert.That(GetCartridgeTemplate(box), Is.SameAs(round));
         AddAmmoAttributes(box);
         Assert.That(box.Attributes, Is.EqualTo(round._cachedQualities));
+        var replacement = new AmmoTemplate();
+        box.Cartridges.Last = new Ammo(replacement);
+        Assert.That(GetCartridgeTemplate(box), Is.SameAs(replacement));
+    }
+
+    [Test]
+    public static void NonAmmoStackDoesNotFallBackToPreview()
+    {
+        Singleton<ItemFactory>.Instance = new() { ItemTemplates = { ["round"] = new AmmoTemplate() } };
+        var box = new AmmoBox();
+        box.Cartridges.Last = new object();
+        Assert.That(GetCartridgeTemplate(box), Is.Null);
     }
 
     [Test]
@@ -78,11 +88,11 @@ internal static partial class AmmoBoxExtensions
         Singleton<ItemFactory>.Instance = new() { ItemTemplates = { ["round"] = round } };
         var preview = new AmmoBox();
         var loaded = new AmmoBox();
-        loaded.Cartridges._items = (1, [new Ammo(round)]);
+        loaded.Cartridges.Last = new Ammo(round);
         AddAmmoAttributes(preview);
         AddAmmoAttributes(loaded);
         AddAmmoAttributes(preview);
-        Assert.That(round.CacheCalls, Is.EqualTo(1));
+        Assert.That(round.CacheCalls, Is.EqualTo(3), "Each inspection must run the game's method, even with a warm cache.");
         Assert.That(preview.Attributes, Has.Count.EqualTo(3));
         for (int i = 0; i < 3; i++)
             Assert.That(preview.Attributes[i], Is.SameAs(loaded.Attributes[i]));
@@ -110,7 +120,7 @@ internal static partial class AmmoBoxExtensions
         var round = new AmmoTemplate();
         Singleton<ItemFactory>.Instance = new() { ItemTemplates = { ["round"] = round } };
         var box = new AmmoBox();
-        if (loaded) box.Cartridges._items = (1, [new Ammo(round)]);
+        if (loaded) box.Cartridges.Last = new Ammo(round);
         FilterEntry[]?[] invalid = [null, [], [new()], [new("round", "other")], [new("round"), new("other")]];
         foreach (var filters in invalid)
         {
@@ -133,7 +143,7 @@ internal static partial class AmmoBoxExtensions
         // 1–3 are ammo rows. 9 is unrelated. Separate wrappers can have the same native pointer.
         var box = new AmmoBox();
         var round = new AmmoTemplate();
-        box.Cartridges._items = (1, [new Ammo(round)]);
+        box.Cartridges.Last = new Ammo(round);
         foreach (char id in before)
             box.Attributes.Add(new Row(id - '0'));
 
@@ -150,7 +160,7 @@ internal static partial class AmmoBoxExtensions
     {
         var box = new AmmoBox();
         var round = new AmmoTemplate { _cachedQualities = [] };
-        box.Cartridges._items = (1, [new Ammo(round)]);
+        box.Cartridges.Last = new Ammo(round);
         box.Attributes.Add(new Row(9));
         AddAmmoAttributes(box);
         Assert.That(box.Attributes, Is.EqualTo(new[] { new Row(9) }));

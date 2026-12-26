@@ -13,11 +13,8 @@ internal static partial class AmmoBoxExtensions
             filters[0]?.Filter is not { Length: 1 } ids)
             return null;
 
-        // Read StackSlot.Last directly from its native list to avoid allocating on each icon refresh.
-        var stacks = cartridges._items;
-        int last = stacks.Count - 1;
-        if (last >= 0)
-            return (stacks._items[last] as Ammo)?.AmmoTemplate;
+        if (cartridges.Last is { } last)
+            return (last as Ammo)?.AmmoTemplate;
 
         // Only previews without a round need to box the filter's MongoID.
         return Singleton<ItemFactory>.Instance?.ItemTemplates is { } templates &&
@@ -29,7 +26,7 @@ internal static partial class AmmoBoxExtensions
         if (box.GetCartridgeTemplate() is not { } ammo)
             return;
 
-        var rows = ammo._cachedQualities ?? ammo.GetCachedReadonlyQualities();
+        var rows = ammo.GetCachedReadonlyQualities();
         var attributes = box.Attributes;
         int count = rows.Count;
         if (count == 0)
@@ -42,22 +39,22 @@ internal static partial class AmmoBoxExtensions
             return;
         }
 
-        // Scan the native arrays once on refresh, allowing unrelated rows between ammo stats.
-        var current = attributes._items;
-        var cached = rows._items;
+        // Allow unrelated rows between ammo stats without rereading the expected row.
         int next = 0;
+        var expected = rows[0].Pointer;
         for (int i = 0; i < existing; i++)
         {
-            if (current[i].Pointer != cached[next].Pointer)
+            if (attributes[i].Pointer != expected)
                 continue;
             if (++next == count)
                 return;
+            expected = rows[next].Pointer;
         }
 
         // Only a partial or reordered list needs individual duplicate checks.
         for (; next < count; next++)
         {
-            var row = cached[next];
+            var row = rows[next];
             if (!attributes.Contains(row))
                 attributes.Add(row);
         }
